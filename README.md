@@ -371,6 +371,6 @@ the kit from GitHub.
 ## Licence
 
 [MIT](LICENSE). Nothing of others is copied into this repository. A built page contains [KaTeX](https://katex.org) (MIT) with its fonts, and the
-typefaces [Literata](https://github.com/googlefonts/literata) and [Red Hat Display and Mono](https://github.com/RedHatOfficial/RedHatFont)
+typefaces [Literata](https://github.com/googlefonts/literata) and [Space Grotesk](https://github.com/floriankarsten/space-grotesk) and [Space Mono](https://github.com/googlefonts/spacemono)
 (all SIL Open Font License 1.1), which come as
 npm dependencies, and React (MIT).

@@ -1,7 +1,7 @@
-/* The page's typefaces, shipped inside the page, as variable fonts: the Latin subsets of Literata
-   (upright and italic), a round and easy book face, for text that is read, and of one family for the
-   rest: Red Hat Display (upright) for headings, labels and buttons, and Red Hat Mono (upright)
-   for code. Vite inlines the files, so the page
+/* The page's typefaces, shipped inside the page: the Latin subsets of Literata (upright and italic,
+   variable), a round and easy book face, for text that is read, and of one family for the rest:
+   Space Grotesk (upright, variable) for headings, labels and buttons, and Space Mono (upright, in
+   its two weights) for code. Vite inlines the files, so the page
    asks the network for nothing and can never wait on a font server. `swap` shows text at once.
    The typefaces have no Greek and no arrows: λ μ Γ Σ → ⟶ ⊢ ∅ ↦ ⇒ ′ ✓ come from KaTeX's fonts, which
    are inlined too, through the fallbacks named in --font-body and --font-mono (see styles.css), so a
@@ -33,16 +33,23 @@
   src: url("@fontsource-variable/literata/files/literata-latin-wght-italic.woff2") format("woff2");
 }
 @font-face {
-  font-family: "Red Hat Display";
-  font-style: normal;
-  font-display: swap;
-  font-weight: 300 900;
-  src: url("@fontsource-variable/red-hat-display/files/red-hat-display-latin-wght-normal.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Red Hat Mono";
+  font-family: "Space Grotesk";
   font-style: normal;
   font-display: swap;
   font-weight: 300 700;
-  src: url("@fontsource-variable/red-hat-mono/files/red-hat-mono-latin-wght-normal.woff2") format("woff2");
+  src: url("@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Space Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/space-mono/files/space-mono-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Space Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url("@fontsource/space-mono/files/space-mono-latin-700-normal.woff2") format("woff2");
 }
