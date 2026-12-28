@@ -4,9 +4,10 @@
 :root {
   /* After the page's own typeface come KaTeX's fonts, which are inlined too: they supply the symbols
      the typeface lacks (Greek, arrows, the turnstile), the same on every device. System fonts are last. */
-  --font-body: "Source Serif 4", "Tutor Symbols", KaTeX_Math, KaTeX_Typewriter, KaTeX_AMS, Georgia, "Times New Roman", serif;
-  /* Two faces, as a textbook has: a sans serif for headings, labels and buttons, and a serif for whatever is read at length. */
-  --font-display: "Source Sans 3", "Tutor Symbols", KaTeX_Math, KaTeX_Typewriter, KaTeX_AMS, system-ui, "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Literata", "Tutor Symbols", KaTeX_Math, KaTeX_Typewriter, KaTeX_AMS, Georgia, "Times New Roman", serif;
+  /* Two families, as a textbook has: a serif for whatever is read at length, and a sans serif for headings, labels and buttons, with
+     its own monospace for code. */
+  --font-display: "Atkinson Hyperlegible Next", "Tutor Symbols", KaTeX_Math, KaTeX_Typewriter, KaTeX_AMS, system-ui, "Helvetica Neue", Arial, sans-serif;
   --font-mono: "Atkinson Hyperlegible Mono", KaTeX_Typewriter, "Tutor Symbols", KaTeX_Math, KaTeX_AMS, ui-monospace, Menlo, Consolas, monospace;
   /* The surface of paper: an uneven sheet with a light across it from one corner, so that its fibres throw the faintest shadows. Only
      the shadows are drawn, in a middle grey that is nearly clear: they darken a light theme a little and lighten a dark one. The browser
@@ -184,7 +185,7 @@ body {
   background: var(--paper) var(--grain);
   color: var(--ink);
   font-family: var(--font-body);
-  font-size: 18px;
+  font-size: 17px;
   line-height: 1.6;
 }
 h1, h2, h3 { text-wrap: balance; margin: 0; line-height: 1.2; }
@@ -447,7 +448,7 @@ main { min-width: 0; position: relative; }
 /* Math uses the page's typeface too. KaTeX's own fonts stay as the fallback for
    symbols the typeface lacks, such as the long arrow. */
 .katex, .katex .mathnormal, .katex .mathrm, .katex .mathit, .katex .mathsf, .katex .textsf {
-  font-family: "Source Serif 4", KaTeX_Main, KaTeX_Math, "Times New Roman", serif;
+  font-family: "Literata", KaTeX_Main, KaTeX_Math, "Times New Roman", serif;
 }
 .katex .mathtt, .katex .texttt { font-family: var(--font-mono); letter-spacing: -0.01em; font-size: 0.95em; }
 code {

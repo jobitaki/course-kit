@@ -371,6 +371,6 @@ the kit from GitHub.
 ## Licence
 
 [MIT](LICENSE). Nothing of others is copied into this repository. A built page contains [KaTeX](https://katex.org) (MIT) with its fonts, and the
-typefaces [Source Serif 4](https://github.com/adobe-fonts/source-serif), [Source Sans 3](https://github.com/adobe-fonts/source-sans) and [Atkinson Hyperlegible Mono](https://www.brailleinstitute.org/freefont/)
+typefaces [Literata](https://github.com/googlefonts/literata) and [Atkinson Hyperlegible Next and Mono](https://www.brailleinstitute.org/freefont/)
 (all SIL Open Font License 1.1), which come as
 npm dependencies, and React (MIT).

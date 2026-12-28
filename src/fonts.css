@@ -1,6 +1,7 @@
-/* The page's typefaces, shipped inside the page: the Latin subsets of Source Serif 4 (upright and
-   italic) for text that is read, of its companion Source Sans 3 (upright) for headings, labels and
-   buttons, and of Atkinson Hyperlegible Mono (upright) for code, as variable fonts. Vite inlines the files, so the page
+/* The page's typefaces, shipped inside the page, as variable fonts: the Latin subsets of Literata
+   (upright and italic), a round and easy book face, for text that is read, and of one family for the
+   rest: Atkinson Hyperlegible Next (upright) for headings, labels and buttons, and Atkinson
+   Hyperlegible Mono (upright) for code. Vite inlines the files, so the page
    asks the network for nothing and can never wait on a font server. `swap` shows text at once.
    The typefaces have no Greek and no arrows: λ μ Γ Σ → ⟶ ⊢ ∅ ↦ ⇒ ′ ✓ come from KaTeX's fonts, which
    are inlined too, through the fallbacks named in --font-body and --font-mono (see styles.css), so a
@@ -18,25 +19,25 @@
   unicode-range: U+0393, U+0394, U+03A3, U+00D7, U+2190-21FF, U+2200-22FF, U+27F0-27FF;
 }
 @font-face {
-  font-family: "Source Serif 4";
+  font-family: "Literata";
   font-style: normal;
   font-display: swap;
   font-weight: 200 900;
-  src: url("@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-normal.woff2") format("woff2");
+  src: url("@fontsource-variable/literata/files/literata-latin-wght-normal.woff2") format("woff2");
 }
 @font-face {
-  font-family: "Source Serif 4";
+  font-family: "Literata";
   font-style: italic;
   font-display: swap;
   font-weight: 200 900;
-  src: url("@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-italic.woff2") format("woff2");
+  src: url("@fontsource-variable/literata/files/literata-latin-wght-italic.woff2") format("woff2");
 }
 @font-face {
-  font-family: "Source Sans 3";
+  font-family: "Atkinson Hyperlegible Next";
   font-style: normal;
   font-display: swap;
-  font-weight: 200 900;
-  src: url("@fontsource-variable/source-sans-3/files/source-sans-3-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 800;
+  src: url("@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2") format("woff2");
 }
 @font-face {
   font-family: "Atkinson Hyperlegible Mono";
