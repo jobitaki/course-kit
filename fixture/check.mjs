@@ -101,6 +101,15 @@ async function bread({ open, html }) {
   check((await page.textContent(".brand")).trim() === "Bread, step by step", "the title is not the course's");
   check((await page.locator(".track-head, .map-continue-track").count()) === 0, "a course without tracks has none on its map");
   await auditTargets(page, "the map of the fixture course");
+  // The list of themes: each on one line in the page's face, also with the tick beside it.
+  await page.click(".look-button");
+  for (const id of await page.locator(".look-item").evaluateAll((els) => els.map((e) => e.dataset.choose))) {
+    await page.click(`[data-choose=${id}]`);
+    const tall = await page.locator(".look-item").evaluateAll((els) => els.map((e) => [e.textContent, e.getBoundingClientRect().height]).filter(([, height]) => height > 46));
+    check(tall.length === 0, `with ${id} chosen, a theme in the list takes more than one line: ` + JSON.stringify(tall));
+  }
+  await page.click("[data-choose=auto]");
+  await page.keyboard.press("Escape");
   // A lesson: read, answered wrong and then right, and asked about.
   await page.click(".map-continue");
   const x = page.locator('.exercise[data-block="x-which-flour"]');
