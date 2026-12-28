@@ -7,6 +7,7 @@ import type { Hints as HintTexts } from "../../../course/types";
 import type { ExerciseContext } from "../../../professor/prompt";
 import type { Graded } from "../../exercises/verdict";
 import type { AskApi, AskSource } from "../../useAskHost";
+import { plainProse } from "../../prose";
 import { Prose } from "../Prose";
 
 /** Tells the card's ask host what this exercise would say about itself, always from its latest state. */
@@ -28,7 +29,7 @@ export function HintList({ hints, shown, announce }: { hints: HintTexts; shown: 
   const before = useRef(shown);
   useEffect(() => {
     if (shown > before.current) {
-      announce(`Hint ${shown} of 3. ${(hints[shown - 1] ?? "").replace(/`/g, "")}`);
+      announce(`Hint ${shown} of 3. ${plainProse(hints[shown - 1] ?? "")}`);
       // The newest hint takes the focus: after the third the button is gone, and before that the hint may be off screen.
       if (shown >= 3) last.current?.focus({ preventScroll: true });
     }
@@ -77,7 +78,7 @@ export function VerdictLine({ verdict, stale, boxRef, children }: { verdict: Gra
 }
 
 /** What a verdict sounds like in the live region. */
-export const spoken = (v: Graded): string => `${v.ok ? "Correct." : v.pending ? "" : "Not yet."} ${v.message.replace(/`/g, "")}`.trim();
+export const spoken = (v: Graded): string => `${v.ok ? "Correct." : v.pending ? "" : "Not yet."} ${plainProse(v.message)}`.trim();
 
 /**
  * Scrolls just far enough that an element is inside the part of the window

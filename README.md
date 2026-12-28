@@ -209,7 +209,7 @@ Everything the kit is told is one `CourseDefinition`; [`src/course/definition.ts
 ### Lessons
 
 A unit has chapters, a chapter has sections, and a section is a lesson: `blocks` (paragraphs, headings, lists, examples, tool cards, small
-graphs), `questions` and `exercises`. Text is plain, with `` `code` ``, `*emphasis*` and `$KaTeX$`. For a long course keep each lesson in a
+graphs), `questions` and `exercises`. Text is plain, with `` `code` `` and `*a term*` in italics (an asterisk that stands alone stays one). For a long course keep each lesson in a
 file of its own and collect them in `units`.
 
 - **Ids are for ever.** Saved work, review cards and questions refer to them. An exercise that goes to another lesson is named in `moved`.
