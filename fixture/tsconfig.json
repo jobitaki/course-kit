@@ -1,0 +1,5 @@
+// The kit as a course without plug-ins sees it: what the plug-ins declare is not there, and the centre has to be right without it.
+{
+  "extends": "../tsconfig.json",
+  "include": ["main.tsx", "../testing/index.ts", "../testing/app.ts"]
+}

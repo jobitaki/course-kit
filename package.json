@@ -1,0 +1,94 @@
+{
+  "name": "@jobitaki/course-kit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A framework for self-paced course pages that build to one HTML file and are published as claude.ai artifacts: lessons, exercises, spaced review, exams, office hours, progress and themes.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jobitaki/course-kit.git"
+  },
+  "homepage": "https://github.com/jobitaki/course-kit#readme",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "files": [
+    "src",
+    "testing",
+    "harness",
+    "fixture",
+    "docs",
+    "vite.mjs",
+    "vite.d.mts"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./types": "./src/course/types.ts",
+    "./plugin": "./src/course/plugin.ts",
+    "./logic": "./src/logic/index.ts",
+    "./logic/engine": "./src/core/logic/index.ts",
+    "./logic/testing": "./src/logic/validate.ts",
+    "./calculi": "./src/calculi/index.ts",
+    "./calculi/engine": "./src/calculi/engine.ts",
+    "./calculi/testing": "./src/calculi/check.ts",
+    "./testing": "./testing/index.ts",
+    "./testing/app": "./testing/app.ts",
+    "./testing/logic": "./testing/logic.ts",
+    "./testing/calculi": "./testing/calculi.ts",
+    "./testing/samples": "./testing/samples.ts",
+    "./testing/boundary": "./testing/boundary.ts",
+    "./harness": "./harness/index.mjs",
+    "./vite": {
+      "types": "./vite.d.mts",
+      "default": "./vite.mjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": [
+    "*.css",
+    "./src/mount.tsx",
+    "./fixture/*"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit && tsc --noEmit -p fixture",
+    "test": "vitest run",
+    "e2e": "node fixture/check.mjs",
+    "check": "npm run typecheck && npm test && npm run e2e"
+  },
+  "dependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-mono": "^5.3.1",
+    "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
+    "katex": "^0.19.1"
+  },
+  "peerDependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.4.4",
+    "vite-plugin-singlefile": "^2.3.4",
+    "playwright": "^1.63.0",
+    "vitest": "^5.1.2"
+  },
+  "peerDependenciesMeta": {
+    "playwright": {
+      "optional": true
+    },
+    "vitest": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "fast-check": "^5.0.1",
+    "playwright": "1.63.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
+  }
+}

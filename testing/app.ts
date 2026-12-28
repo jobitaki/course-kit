@@ -1,0 +1,51 @@
+// The insides of the kit's centre, for tests: what a course's own tests and
+// browser scripts may look at beside the contract. No page imports this file.
+// It is not a stable interface: a name here may go with any minor version.
+// Nearly all of it reads the course: call `installCourse` (the front door has it) first.
+export { answerDraft, clearAnswerDraft, oldAnswerKey, setAnswerDraft } from "../src/app/answerDrafts";
+export { CHIP_GAP, chipPlace } from "../src/app/askPlace";
+export { type Attempt, FRESH_RUN, MAX_ATTEMPTS, MISS_REASONS, type Miss, type Run, afterCheck, afterHint, mergeAttempts, missOf, parseAttempt, parseMiss, parseRun, serializeMiss, slipsAllowed } from "../src/app/attempts";
+export { blockNames } from "../src/app/blockNames";
+export { addDays, dayInWords, dayOf, daysBetween, isDay, today } from "../src/app/clock";
+export { BlockView } from "../src/app/components/BlockView";
+export { examGivens, examPrompt, examSubject } from "../src/app/components/ExamItem";
+export { otherVersions, swapVersions } from "../src/app/components/exercises/OtherVersions";
+export { type ExerciseEnv } from "../src/app/components/exercises/useWork";
+export { ContentsStore, contentsKey, contentsOf, contentsUnits, placeInView, placesOfLesson, placesOfPractice, readContentsOpen } from "../src/app/contents";
+export { Conversation, conversationKey, splitOpen } from "../src/app/conversation";
+export { courseCount, currentUnit, unitCount } from "../src/app/courseProgress";
+export { DocStore } from "../src/app/docStore";
+export { DraftStore, HotExtras, MAX_DRAFTS, draftKeys, drafts, parseDrafts } from "../src/app/drafts";
+export { EMPTY_EXAM, EXAM_SIZE, EXAM_SPEC, type ExamAnswer, type ExamDoc, type ExamItemRef, KEPT_REVIEWS, MAX_ANSWER_TEXT, MAX_EXPLAIN, MAX_KEPT_ANSWER, MAX_RESULTS, OWN_SHARE, type ResultItem, abandonAttempt, anotherLook, answerNow, attemptPhase, bestResult, blankAnswer, clipAnswerText, examLabel, examMix, examReady, examStage, finishAttempt, freshSeed, gradeItem, hasReview, hotAnswers, isAnswered, itemCorrect, mergeExam, mixText, modelAnswer, optionalText, parseAnswer, parseExam, professorPause, restoreAnswers, sameExam, selectExam, serializeExam, setAnswer, setRating, startAttempt, submitAttempt } from "../src/app/exams";
+export { anchorHome, nodeBlockId, parseNodeKey } from "../src/app/exercises/anchors";
+export { decodeSession, encodeSession, freshSession, judged, lastCheck, stillRight } from "../src/app/exercises/session";
+export { IN_PROGRESS_LABEL, exerciseStatus, lessonProgress, neededStages, practiceLabel, practiceOfChapter, practiceOfSection, practiceProgress, statusLabel, toolOpen } from "../src/app/exercises/status";
+export { CHANGED_NOTE, outcomeOf } from "../src/app/exercises/verdict";
+export { type Box, DOT, type Edge, type GraphLayout, type Point, layoutForAll, layoutGraph } from "../src/app/graphLayout";
+export { LOOKS, LOOK_DOC_ID, LOOK_SPEC, type LookChoice, NO_CHOICE, applyLook, choose, isLook, keepCopy, laterLook, lookKey, parseLook, readCopy } from "../src/app/look";
+export { GENERAL_UNIT, OFFICE_HOURS_ID, buildLog, fileableUnits, freeThreads, highlight, progressSummary, searchTerms, searchThreads, threadMatches, threadText, unitTitle, worksheetOf } from "../src/app/officeHours";
+export { MAX_ANSWER_LENGTH, ProgressStore, type UnitProgress, allMisses, attemptsOf, hasOldMarks, isMarkedRead, keepOldMarks, markOpened, markRead, markUnread, mergeProgress, parseProgress, recordAnswer, recordAttempt, recordMiss, recordRated, recordStage, sectionProgress, serializeProgress, stageOf } from "../src/app/progress";
+export { adjacentSame, hashSeed, interleave, mixed, rng, shuffled } from "../src/app/random";
+export { FRESH, LONG_ANSWER, answerParts, designContext, isComplete, questionContext, questionExercise, questionMode, summarize, summaryLabel } from "../src/app/retrieval";
+export { CARD_SPEC, type Card, type CardResult, INTERVALS, LAST_BOX, MAX_HISTORY, SESSION_CAP, type SessionAt, addedAtOf, answerCard, buildSession, dueCards, dueNow, effectiveCards, effectiveDue, intervalOf, isDue, itemCardId, mergeCard, missCardId, newCard, parseCard, readdCard, removeCard, sameCard, serializeCard, sessionFromHot, sessionToHot, sourceOfMiss, sourceOfThread, threadCardId } from "../src/app/review";
+export { examHref, homeHref, isValidHashName, lessonHref, parseHash, practiceHref, toolkitHref, viewNames } from "../src/app/routing";
+export { type StoreStates, statusLines } from "../src/app/statusLines";
+export { NO_STRIP_CHOICE, STRIP_DOC_ID, STRIP_HEIGHT, STRIP_SPEC, type StripChoice, applyStrip, chooseStrip, keepStripCopy, laterStrip, parseStrip, readStripCopy, stripKey } from "../src/app/strip";
+export { AWAY_MS, type Timer, TimerStore, clockText, finishedToday, isFresh, minutesText, newTimer, noticeText, parseTimer, partDone, pause, reset, setBreak, settle, skip, stageLength, stageName, start, timeLeft, timerKey, turn } from "../src/app/timer";
+export { type Box as SpotBox, findSpot, meets, nearestCorner } from "../src/app/timerPlace";
+export { openProofsFor, openProofsOf } from "../src/app/unfinished";
+export { cardsReady, newer } from "../src/app/useCards";
+export { examsKnown, openExam } from "../src/app/useExams";
+export { earlierFor } from "../src/app/useProfessor";
+export { mergeReread } from "../src/app/useThreads";
+export { EMPTY_WORK, MAX_WORK_ENTRIES, WORK_DOC_ID, WORK_SPEC, type WorkDoc, WorkSync, isKeptWork, mergeWork, otherKey, parseWork, putWork, sameWork, serializeWork } from "../src/app/workDrafts";
+export { exerciseKinds, isSelfRated } from "../src/course/kinds";
+export { type Located, allSections, blockPlainText, chapterInText, chapterLabel, findPracticeChapter, findSection, findSectionBySlug, neighbours, practiceChapters, practiceSlug, sectionPlainText, sectionsOfTrack, taughtBy } from "../src/course/lookup";
+export { changedStatement, homeOf, homeOfQuestion, oldHomeOf } from "../src/course/moved";
+export { type PoolItem, examEligible, examPool, examPoolFor, examPoolOf, examSlug, examSources, findExamUnit, findExercise } from "../src/course/pool";
+export { TOOLS_AT_ONCE, WORKS_WORDS, canWorkOn, claimTable, currentToolUnit, filterTools, toolTable, toolText, toolkit, toolsOf } from "../src/course/toolkit";
+export { type Db, type SampleMessage } from "../src/platform/claude";
+export { PASSAGE_LIMIT, blockHeading, passageContext } from "../src/professor/passage";
+export { DESIGN_RULE, FREE_DESIGN_RULE, MAX_OPEN_PROOFS, MAX_QUESTION, NOT_CHECKED, type ProfessorRequest, SUCCINCT_RULE, buildContext, buildFreeContext, buildFreeInput, buildProfessorInput, lessonRules, professorRules } from "../src/professor/prompt";
+export { type Thread, deleteThread, loadThreads, parseThread, saveThread, serializeThread, threadsForPassage } from "../src/professor/threads";
+export { makeFakeDb } from "./support/fakeDb";

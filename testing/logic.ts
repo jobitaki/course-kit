@@ -1,0 +1,22 @@
+// The insides of the proof plug-in and its engine, for tests. See app.ts: not a stable interface.
+export { activeBox, factsToTap } from "../src/logic/components/MoveForm";
+export { WrittenExercise } from "../src/logic/components/WrittenExercise";
+export { counterContext, proofContext } from "../src/logic/context";
+export { type CounterEx, type CounterSetup, counterModel, counterSetup, counterText, gradeCounter, numbersUpTo, parseCounter, worldPicture } from "../src/logic/counter";
+export { forOneQuestion } from "../src/logic/exam";
+export { type Box, UNTAUGHT, casesToRepeat, earlierCases, fillBox, formOf, offers, openDraft, partsOf, suggested, symbolsFor } from "../src/logic/form";
+export { helpfulMove, hintsAt } from "../src/logic/hints";
+export { withNames } from "../src/logic/names";
+export { MAX_CHECKED_PROOF, OPEN_PROOFS_RULE, PROOF_RULE, WRITTEN_COMPARED_RULE, WRITTEN_RULE } from "../src/logic/professor";
+export { type ProofFamily, type Setup, cites, claimOf, earlier, firstMoves, reportOf, setUp, setupFor, setupOf, solutionMoves, stageLabel, stageStart, without } from "../src/logic/setup";
+export { type PlaceAtHand, moveTitle, moveTitles, moveWorks, movesTaughtIn, resultName, shapesAt, shapesOf, toolMoveTitle, toolSupport, toolWorks, toolsForPlace } from "../src/logic/tools";
+export { type Args, type PNode, countMoves, fitsStart, getAt, leaves, movesOf, tidyArgs } from "../src/logic/tree";
+export { type DeadEnd, type SmallWorld } from "../src/logic/types";
+export { exerciseProblems } from "../src/logic/validate";
+export { crumbs, inWords, leadInShort, moveSummary, moveTitle as moveTitleAt, outline, placeAtHand, placeName, show, showing, stepAt } from "../src/logic/words";
+export { type ProofWork, type Submitted, aboutOf, goTo, gradeStepAt, keptFor, parseWork, putAway, redo, removeStep, reopened, savedWork, startWork, stepCheck, submit, undo } from "../src/logic/work";
+export { FRESH_WRITTEN, MAX_MODEL, READ_IT, type WrittenEx, checkedProof, checkedReport, claimOfWritten, modelParagraphs, notEnough, parseWritten, statementText, theoryLines, tidyTicks, writtenContext, writtenSetup } from "../src/logic/written";
+export { all, atom, eq, fn, imp, NAT, not, v } from "../src/core/logic/ast";
+export { substitute } from "../src/core/logic/binders";
+export { valueKey } from "../src/core/logic/model";
+export { neverHolds, rulesOf } from "../src/core/logic/relations";
