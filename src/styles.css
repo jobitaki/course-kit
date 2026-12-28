@@ -290,7 +290,7 @@ main { min-width: 0; position: relative; }
 @media (max-width: 700px) {
   .topbar-tools { order: 1; }
   /* The four links keep to one row on a phone. */
-  .topnav { order: 2; flex-basis: 100%; margin-left: 0; column-gap: 16px; font-size: 1rem; }
+  .topnav { order: 2; flex-basis: 100%; margin-left: 0; column-gap: 10px; font-size: 1rem; }
 }
 
 /* ---- Buttons ---- */
@@ -904,6 +904,18 @@ textarea:disabled { opacity: 0.6; }
 .review-after { display: flex; flex-direction: column; gap: 10px; }
 .review-asked { font-weight: 600; max-width: 70ch; }
 .review-thread .answer-text + .answer-text { margin-top: 8px; }
+/* A question of a quiz: what is asked, a little larger than text, and its answers one under the other, each as wide as the longest. */
+.quiz-prompt { max-width: 65ch; font-size: 1.1rem; }
+.quiz-choices { flex-direction: column; align-items: flex-start; }
+.quiz-choices .choice { min-width: min(100%, 22ch); overflow-wrap: anywhere; }
+/* A term in an answer takes the answer's colors: the fill of a chosen one would hide it. */
+.quiz-choices .choice code { background: none; padding: 0; white-space: normal; }
+/* Once checked, the right one is marked whether it was chosen or not. */
+.quiz-choices .choice[data-right] { border-color: var(--done); box-shadow: inset 4px 0 0 var(--done); opacity: 1; }
+.quiz-choices .choice[data-right]::before { content: "✓"; margin-right: 8px; font-weight: 700; }
+/* A wrong one that was chosen keeps no tick and no fill: an edge in the color of a wrong answer says which it was. */
+.quiz-choices .choice[aria-pressed="true"]:disabled:not([data-right]) { background: var(--sheet); border-color: var(--danger); color: var(--ink); box-shadow: inset 4px 0 0 var(--danger); opacity: 1; }
+.quiz-choices .choice[aria-pressed="true"]:disabled:not([data-right])::before { content: none; }
 .card-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .card-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 0; min-width: 0; }
 .card-row + .card-row { border-top: 1px solid var(--line); }

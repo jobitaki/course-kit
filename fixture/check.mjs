@@ -17,11 +17,72 @@ const pick = async ({ at, press }) => {
   await at.locator(".verdict-bad").waitFor();
 };
 
+/** What the stand-in for Claude sends back when a review quiz is asked for: one question to choose an answer to, and one to write. */
+const QUIZ = JSON.stringify({
+  questions: [
+    { item: "c1", type: "choice", question: "What does `gluten` catch in a dough?", options: ["The gas", "The salt", "The water", "The heat"], answer: 0, why: "Its strands hold the gas." },
+    { item: "c2", type: "write", question: "What happens to a loaf of cake flour?", answer: "It stays flat." },
+  ],
+});
+/** Two cards that are due: a recall question and a self-explanation of the first lesson. */
+const dueCards = () => {
+  const card = (id, source) => [`data/users/u_test/bread/cards/${id}`, { v: 1, id, source: { unit: "bake", section: "bake.flour.what", ...source }, box: 1, due: "2020-01-01", createdAt: 1000, updatedAt: 1000, history: [] }];
+  return Object.fromEntries([card("q-bake_flour_what--q-strands", { kind: "question", questionId: "q-strands" }), card("x-bake_flour_what--x-own-words", { kind: "exercise", exerciseId: "x-own-words" })]);
+};
+
+/** Review as a short quiz: written by Claude from the cards that are due, and counted for those cards. */
+async function quiz(open) {
+  const page = await open("ok", { viewport: IPAD, touch: true, hash: "#review", seed: dueCards() });
+  page.setDefaultTimeout(15_000);
+  await page.click("[data-start-quiz]");
+  await page.locator(".review-quiz[data-kind=choice]").waitFor();
+  const asked = (await calls(page)).at(-1);
+  check(typeof asked.input === "string" && asked.input.includes("Right answer: The gas that makes it rise.") && asked.input.includes("[c2] "), "the quiz is not asked for with the cards' content: " + String(asked.input).slice(0, 300));
+  await auditTargets(page, "a quiz question with answers to choose from");
+  check((await page.locator(".quiz-prompt code").textContent()) === "gluten", "a term between backticks is not shown as code");
+  check(await page.locator(".review-quiz button:has-text('Check')").isDisabled(), "an answer can be checked before one is chosen");
+  await page.click(".quiz-choices button:has-text('The gas')");
+  await page.click(".review-quiz button:has-text('Check')");
+  await page.locator(".review-quiz .verdict-ok:has-text('Its strands hold the gas.')").waitFor();
+  await page.locator("[data-outcome=right]:has-text('box 2 of 4')").waitFor();
+  await page.click("[data-next]");
+  // The written one: an answer first, then the model answer and a rating.
+  await page.locator(".review-quiz[data-kind=write]").waitFor();
+  await page.fill(".review-quiz textarea", "It rises well.");
+  await page.click("button:has-text('Show a model answer')");
+  await page.locator(".answer-model:has-text('It stays flat.')").waitFor();
+  await auditTargets(page, "a written quiz question with its model answer");
+  await page.click(".rate button:has-text('I missed it')");
+  await page.locator("[data-outcome=wrong]").waitFor();
+  await page.click("[data-next]");
+  await page.locator("[data-quiz=done]:has-text('Quiz finished: 1 of 2 right.')").waitFor();
+  // Each answer counted for its card: one moved up a box, the other is due tomorrow in box 1.
+  await page.waitForFunction(() => Object.values(JSON.parse(localStorage.getItem("fake-db") || "{}")).filter((d) => d.history?.length === 1).length === 2);
+  const cards = Object.values(await stored(page)).filter((d) => d.history);
+  check(cards.map((c) => `${c.box}:${c.history[0].result}`).sort().join() === "1:wrong,2:right", "the quiz did not count for the cards: " + JSON.stringify(cards));
+  await page.context().close();
+
+  // Claude cannot be reached: the page says so, and the cards themselves can still be gone through.
+  const failing = await open("fail", { viewport: IPAD, touch: true, hash: "#review", seed: dueCards() });
+  failing.setDefaultTimeout(15_000);
+  await failing.click("[data-start-quiz]");
+  await failing.locator("[data-quiz=failed]").waitFor();
+  await failing.click("button:has-text('Start review, card by card')");
+  await failing.locator(".review-card:not(.review-quiz) .review-exercise").waitFor();
+  await failing.context().close();
+
+  // No Claude at all: review is the cards, as it was.
+  const bare = await open("null", { viewport: IPAD, hash: "#review" });
+  await bare.locator(".review-panel:has-text('No cards yet')").waitFor();
+  check((await bare.locator("[data-start-quiz]").count()) === 0, "a quiz is offered where Claude cannot be asked");
+  await bare.context().close();
+}
+
 /** Runs `look` on a built page, and fails on anything the page throws or logs as an error. */
 async function onPage(root, look) {
   const { dist, remove } = await buildPage(root);
   const { url, close } = await servePage(dist);
-  const { browser, errors, open } = await launch({ url, answers: { usual: "Yeast gives off a gas.", long: "Yeast. ".repeat(300) } });
+  const { browser, errors, open } = await launch({ url, answers: { usual: "Yeast gives off a gas.", long: "Yeast. ".repeat(300), quiz: QUIZ } });
   try {
     await look({ open, html: readFileSync(join(dist, "index.html"), "utf8") });
     check(errors.length === 0, "page errors: " + errors.join("; "));
@@ -82,6 +143,7 @@ async function everyPage(name, entry, open, work) {
 export async function fixtureCheck() {
   await onPage(here, async ({ open, html }) => {
     await bread({ open, html });
+    await quiz(open);
     await everyPage("bread", "/fixture/course.tsx", open, { pick });
   });
   await onPage(join(here, "full"), async ({ open }) => {

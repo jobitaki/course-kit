@@ -260,7 +260,7 @@ export function App() {
         ) : practice ? (
           <PracticeView key={practice.chapter.id} located={practice} professor={professor} threads={threads} progress={progress} announce={announce} onLiveBoxClosed={setLiveBoxClosed} cardOf={cardOf} />
         ) : route.view === "review" ? (
-          <ReviewView cards={cards} threads={threads} progress={progress} announce={announce} memory={reviewMemory.current} />
+          <ReviewView cards={cards} threads={threads} progress={progress} announce={announce} memory={reviewMemory.current} sample={caps.sample} />
         ) : route.view === "office-hours" ? (
           <OfficeHoursView professor={professor} threads={threads} progress={progress} cardOf={cardOf} announce={announce} />
         ) : route.view === "toolkit" ? (

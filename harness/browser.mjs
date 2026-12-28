@@ -24,7 +24,8 @@ const chromiumOf = () => createRequire(join(process.cwd(), "package.json"))("pla
 
 /**
  * Starts the browser. `open(mode, options)` gives a page of its own (or, with `share`, a second tab), and `errors` collects whatever any page
- * throws or logs as an error. `answers`: what the professor says, `usual` and `long`. `drafts`: what the mode "hot" brings from the version before.
+ * throws or logs as an error. `answers`: what the professor says, `usual` and `long`, and with `quiz` what is sent back when a review quiz
+ * is asked for (JSON text). `drafts`: what the mode "hot" brings from the version before.
  */
 export async function launch({ url, answers = { usual: "That is a good question.", long: "A long answer. ".repeat(120) }, drafts = {} }) {
   const browser = await chromiumOf().launch();
