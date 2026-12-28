@@ -8,10 +8,6 @@
   /* One face for headings and text alike. */
   --font-display: var(--font-body);
   --font-mono: "Atkinson Hyperlegible Mono", KaTeX_Typewriter, "Tutor Symbols", KaTeX_Math, KaTeX_AMS, ui-monospace, Menlo, Consolas, monospace;
-  /* The surface of paper: an uneven sheet with a light across it from one corner, so that its fibres throw the faintest shadows. Only
-     the shadows are drawn, in a middle grey that is nearly clear: they darken a light theme a little and lighten a dark one. The browser
-     draws it from a few numbers, as a tile that repeats without a seam. It lies under the text, on the page and on its cards. */
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='p' color-interpolation-filters='sRGB' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.12 0.2' numOctaves='5' seed='7' stitchTiles='stitch'/%3E%3CfeDiffuseLighting lighting-color='white' surfaceScale='1.5'%3E%3CfeDistantLight azimuth='45' elevation='60'/%3E%3C/feDiffuseLighting%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.35 0 0 0 0 0.35 -0.25 0 0 0 0.217'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
 }
 /* Paper */
 :root, [data-look="paper"] {
@@ -144,6 +140,33 @@
   --shadow: rgb(10 40 20 / 0.2);
   color-scheme: light;
 }
+/* Sky: neutral and light, with baby blue. The blue itself is too pale to read or to see as a line, so it fills things (a selection, a
+   mark, a note, the progress bar), and what is read or pressed is a deeper blue of the same hue. */
+[data-look="sky"] {
+  --paper: #f3f4f6;
+  --sheet: #ffffff;
+  --note: #e4f1fb;
+  --code: #e9eef3;
+  --formula: #e4f1fb;
+  --ink: #1d2126;
+  --muted: #565e68;
+  --line: #d6dbe1;
+  --edge: #7b848f;
+  --focus: #1b6aa5;
+  --accent: #1b6aa5;
+  --accent-ink: #ffffff;
+  --done: #1b6aa5;
+  --warn: #855600;
+  --danger: #a12c26;
+  --danger-ink: #ffffff;
+  --mark: rgb(137 207 240 / 0.45);
+  --select: #bfe3f7;
+  --bar: #3a82b8;
+  --bar-rest: #dfe3e8;
+  --rest: #2c7a57;
+  --shadow: rgb(20 40 60 / 0.18);
+  color-scheme: light;
+}
 /* Dusk: slate blue, dark */
 [data-look="dusk"] {
   --paper: #1b2230;
@@ -181,7 +204,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 /* The page is a book's: a serif face, square corners everywhere (the browser's own round ones on boxes and buttons too), rules for edges. */
 button, input, select, textarea { border-radius: 0; }
 body {
-  background: var(--paper) var(--grain);
+  background: var(--paper);
   color: var(--ink);
   font-family: var(--font-body);
   font-size: 17px;
@@ -235,7 +258,7 @@ main { min-width: 0; position: relative; }
 }
 /* How far into the course: a thin bar with a segment for each unit, and a line of text. One link lies over both, 44px high, and that is
    the height of the whole strip. Beside it are the Contents button and the one that lets the strip scroll away. */
-.course-strip { z-index: 10; display: flex; align-items: stretch; gap: 2px; height: 44px; margin: 0 -20px; padding: 0 20px; background: var(--paper) var(--grain); border-bottom: 1px solid var(--edge); }
+.course-strip { z-index: 10; display: flex; align-items: stretch; gap: 2px; height: 44px; margin: 0 -20px; padding: 0 20px; background: var(--paper); border-bottom: 1px solid var(--edge); }
 .course-strip[data-pinned] { position: sticky; top: 0; }
 /* It is always in view: taking the focus must not scroll the page to bring it out from under itself. */
 .course-strip :is(a, button) { scroll-margin-top: calc(-1 * var(--strip)); }
@@ -319,7 +342,7 @@ main { min-width: 0; position: relative; }
 .map-head { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
 .lede { max-width: 65ch; color: var(--muted); }
 .unit {
-  background: var(--sheet) var(--grain); border: 1px solid var(--line);
+  background: var(--sheet); border: 1px solid var(--line);
   padding: 22px 24px; display: flex; flex-direction: column; gap: 18px;
 }
 .unit-head { display: flex; flex-direction: column; gap: 4px; }
@@ -370,7 +393,7 @@ main { min-width: 0; position: relative; }
 .sheet-main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .passage {
   position: relative;
-  background: var(--sheet) var(--grain);
+  background: var(--sheet);
   border: 1px solid var(--line);
   padding: var(--card-pad-y) var(--card-pad);
   display: flex;
@@ -886,7 +909,7 @@ textarea:disabled { opacity: 0.6; }
 .map-today li + li { border-top: 1px solid var(--line); }
 .map-due { color: var(--accent); }
 /* What to do now: the one thing on the map that speaks to the student. */
-.advice { display: flex; flex-direction: column; gap: 10px; align-self: stretch; min-width: 0; max-width: 860px; background: var(--sheet) var(--grain); border: 1px solid var(--line); border-left: 4px solid var(--accent); padding: 16px 20px; }
+.advice { display: flex; flex-direction: column; gap: 10px; align-self: stretch; min-width: 0; max-width: 860px; background: var(--sheet); border: 1px solid var(--line); border-left: 4px solid var(--accent); padding: 16px 20px; }
 .advice h2 { font-size: 1.2rem; margin: 0; }
 .advice p { max-width: 65ch; overflow-wrap: anywhere; }
 .advice .btn { overflow-wrap: anywhere; }
@@ -901,7 +924,7 @@ textarea:disabled { opacity: 0.6; }
 .tab[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
 .review-panel {
   display: flex; flex-direction: column; gap: 12px; min-width: 0;
-  background: var(--sheet) var(--grain); border: 1px solid var(--line); padding: 20px;
+  background: var(--sheet); border: 1px solid var(--line); padding: 20px;
 }
 .review-panel h2:focus, .review-card-head h2:focus, .office-log h2:focus { outline: none; }
 .review-count { font-size: 1.1rem; }
@@ -1104,7 +1127,7 @@ main:focus { outline: none; }
     /* Measured from inside the exercise's own 1px frame. On the left it starts on the card's right edge, and hides that edge. */
     top: calc(-1 * var(--card-pad-y) - 2px); bottom: calc(-1 * var(--card-pad-y) - 2px);
     right: calc(-1 * var(--card-pad) - 2px); width: calc(var(--notes-gap) + var(--notes) + 1px);
-    background: var(--sheet) var(--grain); border: 1px solid var(--line); border-left: 0;
+    background: var(--sheet); border: 1px solid var(--line); border-left: 0;
   }
   /* Two in a row share one piece: the second lies over the end of the first. */
   .sheet .exercise:has(.proof, .compare) + .exercise:has(.proof, .compare)::before { border-top: 0; }

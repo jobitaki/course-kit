@@ -18,6 +18,7 @@ export const LOOKS = [
   { id: "paper", name: "Paper", about: "light" },
   { id: "parchment", name: "Parchment", about: "warm, light" },
   { id: "forest", name: "Forest", about: "green, light" },
+  { id: "sky", name: "Sky", about: "blue, light" },
   { id: "dusk", name: "Dusk", about: "blue, dark" },
   { id: "night", name: "Night", about: "dark" },
 ] as const;
