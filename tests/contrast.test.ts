@@ -82,7 +82,7 @@ describe("the palette", () => {
     const outside = css.replace(/\{[^{}]*--paper:[^{}]*\}/g, "");
     expect(outside.match(/#[0-9a-fA-F]{3,8}\b|\b(rgba?|hsla?|oklch|color-mix)\(/g) ?? []).toEqual([]);
     // A name that is used and never set would be no color at all.
-    const known = new Set([...TOKENS, "font-body", "font-display", "font-mono", "notes", "notes-gap", "card-pad", "card-pad-y", "ask-rest", "stage", "visible-height", "covered", "strip"]);
+    const known = new Set([...TOKENS, "font-body", "font-display", "font-mono", "grain", "notes", "notes-gap", "card-pad", "card-pad-y", "ask-rest", "stage", "visible-height", "covered", "strip"]);
     expect([...new Set([...css.matchAll(/var\(--([a-z-]+)/g)].map((m) => m[1]!))].filter((n) => !known.has(n))).toEqual([]);
   });
 
