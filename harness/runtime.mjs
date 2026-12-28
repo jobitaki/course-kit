@@ -53,13 +53,14 @@ export const fakeRuntime = ({ mode, answers, drafts }) => {
     if (mode === "fail") return Promise.reject({ code: "rate_limited", message: "" });
     if (mode === "slow")
       return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => resolve(answer(opts)), 1500);
+        const timer = setTimeout(() => resolve(answer(opts, input)), 1500);
         opts.signal.addEventListener("abort", () => (clearTimeout(timer), (window.__aborted = (window.__aborted || 0) + 1), reject({ code: "cancelled", message: "" })));
       });
-    return answer(opts);
+    return answer(opts, input);
   };
-  const answer = async (opts) => {
-    const text = mode === "long" ? answers.long : answers.usual;
+  const answer = async (opts, input) => {
+    // A review quiz is asked for in one message, not in turns, and wants JSON back: `answers.quiz`, when a test gives one.
+    const text = typeof input === "string" && answers.quiz ? answers.quiz : mode === "long" ? answers.long : answers.usual;
     opts.onText?.({ text, delta: text });
     return { text, truncated: false };
   };

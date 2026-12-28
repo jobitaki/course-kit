@@ -5,7 +5,9 @@ You write the lessons as data and say what your course is called; the kit is eve
 
 - **Lessons** of short parts, each with recall questions to answer from memory, and a course map with progress.
 - **Exercises** with a checker behind them, three hints each, and a practice page for each chapter.
-- **Spaced review** of whatever the student missed (boxes of 1, 3, 7 and 16 days), and a ten-question **exam** for each unit.
+- **Spaced review** of whatever the student missed (boxes of 1, 3, 7 and 16 days), as a **short quiz**: Claude writes up to five new
+  questions from the cards that are due, multiple choice or a sentence of writing, and each answer counts for its card. The cards
+  themselves can still be gone through one by one. And a ten-question **exam** for each unit.
 - **Ask the professor**: the student selects a sentence or taps a "?", and Claude answers beside the text, told about the passage, the
   state of the exercise and the checker's verdict, and told not to give answers away. Answers stay as margin notes. **Office hours** collect
   them and take free questions.
@@ -14,8 +16,9 @@ You write the lessons as data and say what your course is called; the kit is eve
 - Optional **plug-ins**: building and writing proofs that are checked move by move (`logic`), and derivations, evaluation steps and types in
   small formal languages (`calculi`). A course that does not register one does not ship it.
 
-It uses three capabilities of the artifact runtime: `sample` (the professor), `db` (saved work) and `user` (whose work it is). Without them,
-in a plain browser for instance, the page still works: nothing is saved and the professor cannot be asked, and it says so.
+It uses three capabilities of the artifact runtime: `sample` (the professor, and the review quiz), `db` (saved work) and `user` (whose work
+it is). Without them, in a plain browser for instance, the page still works: nothing is saved, the professor cannot be asked and review is
+the cards themselves, and it says so.
 
 React and TypeScript, read as source: the kit has no build step, and your course's Vite builds both. Version 0.x: see
 [Limits](#limits) and [Updates](#updates).
@@ -310,6 +313,8 @@ npm run build && node scripts/e2e.mjs
 ```
 
 - `open(mode, options)` gives a page of its own. The modes try what a page may meet: `"ok"`, `"null"` (no capability), `"slow"`, `"fail"`, …
+- `launch({ url, answers })` says what Claude answers: `usual` and `long` for the professor, and `quiz` (JSON text) for a review quiz. Without
+  `quiz` a quiz cannot be written, and the page offers the cards themselves.
 - `insideUnit` takes `work` and `fill` for kinds that need more than text in the fields and a press on Check.
 - `loadSource()` reads TypeScript modules, yours or the kit's, without a course: Node by itself takes no TypeScript from `node_modules`.
 - `runParts({ parts, script })` runs the parts of a long check side by side.
@@ -333,6 +338,9 @@ tags. Publishing the updated page stays a separate step, by hand.
 
 - **English only.** "Unit", "Chapter", "Exam", "Toolkit" and "Office hours" are the kit's words. `Chapter.label` renames a chapter.
 - **Exams have ten questions**, three of them from earlier units where there are any. **Every exercise has three hints.**
+- **A review quiz is written by Claude and checked by no one.** Its questions rest on the card's own answer and its lesson, and a
+  multiple-choice answer is judged by what Claude marked as right, so a question can be poorly put or, rarely, wrong. A card whose answer
+  is not in words (an exercise that only its checker can judge and that no exam asks) is never quizzed.
 - **`calculi` follows one textbook**: its rules carry section and figure numbers of that book ("§3.5"), which lessons and the professor show.
   A course on another book cannot change them yet.
 - **The engine of `logic` ships theories** about arithmetic expressions and the lambda calculus beside those on logic, numbers and sets.

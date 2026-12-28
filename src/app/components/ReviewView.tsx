@@ -1,5 +1,6 @@
-// The daily review: the cards due today, one at a time, in an order that
-// mixes sections; and a list of every card with its box and its next date.
+// The daily review: a short quiz that Claude writes from a few of the cards
+// due today (quiz.ts), or those cards themselves, one at a time, in an order
+// that mixes sections; and a list of every card with its box and its next date.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PartBoundary } from "./PartBoundary";
 import { flushSync } from "react-dom";
@@ -15,7 +16,11 @@ import { ExamLockNotice, useExamLock } from "../examLock";
 import { OFFICE_HOURS_ID } from "../officeHours";
 import { RATINGS, type Rating, type SectionProgress } from "../progress";
 import { FRESH, RATING_LABEL, type QuestionPhase } from "../retrieval";
-import { buildSession, effectiveDue, intervalOf, isDue, LAST_BOX, sessionFromHot, type Card, type CardResult, type SessionAt, type ThreadsKnown } from "../review";
+import { course } from "../../course/current";
+import type { Sample } from "../../platform/claude";
+import { parseQuiz, quizPrompt, quizSource, QUIZ_SIZE, type QuizAt, type QuizGiven, type QuizSource } from "../quiz";
+import { buildSession, effectiveDue, intervalOf, isDue, LAST_BOX, SESSION_CAP, sessionFromHot, type Card, type CardResult, type SessionAt, type ThreadsKnown } from "../review";
+import { ReviewQuiz } from "./ReviewQuiz";
 import { homeHref, lessonHref, officeHoursHref } from "../routing";
 import type { Cards } from "../useCards";
 import type { Progress } from "../useProgress";
@@ -104,6 +109,8 @@ type SessionState = SessionAt;
  */
 export interface ReviewMemory {
   session: SessionState | null;
+  /** A quiz that is being answered. One that is still being written is not kept: leaving the page stops it. */
+  quiz?: QuizAt | null;
   round: number;
   kept: Map<string, unknown>;
   /** The day the review cards go by, once they are known: what a snapshot of the session is dated with. */
@@ -125,13 +132,28 @@ function useKept<T>(kept: Map<string, unknown>, key: string, initial: T): [T, (n
   return [value, set];
 }
 
-export function ReviewView({ cards, threads, progress, announce, memory }: { cards: Cards; threads: Threads; progress: Progress; announce: (text: string) => void; memory: ReviewMemory }) {
+/** Where a quiz is: being written, not written (and the page says so), or being answered. */
+type QuizState = { phase: "making" } | { phase: "failed" } | ({ phase: "on" } & QuizAt);
+
+/**
+ * `sample` is what writes a quiz. Without it (a plain browser, or a view where Claude cannot be asked) review is the cards themselves, as
+ * it also is whenever the student chooses so.
+ */
+export function ReviewView({ cards, threads, progress, announce, memory, sample }: { cards: Cards; threads: Threads; progress: Progress; announce: (text: string) => void; memory: ReviewMemory; sample: Sample | null }) {
   const [tab, setTab] = useState<"session" | "list">("session");
   const [session, setSessionState] = useState<SessionState | null>(memory.session);
   const setSession = (next: SessionState | null) => {
     memory.session = next;
     setSessionState(next);
   };
+  const [quiz, setQuizState] = useState<QuizState | null>(memory.quiz ? { phase: "on", ...memory.quiz } : null);
+  const setQuiz = (next: QuizState | null) => {
+    memory.quiz = next?.phase === "on" ? { items: next.items, index: next.index, given: next.given } : null;
+    setQuizState(next);
+  };
+  /** Stops a quiz that is being written. */
+  const writing = useRef<AbortController | null>(null);
+  useEffect(() => () => writing.current?.abort(), []);
   const cardHead = useRef<HTMLHeadingElement | null>(null);
   const top = useRef<HTMLHeadingElement | null>(null);
   const after = useRef<HTMLParagraphElement | null>(null);
@@ -152,6 +174,85 @@ export function ReviewView({ cards, threads, progress, announce, memory }: { car
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
+  /** The cards a quiz would ask about now: those of a sitting that have a question and an answer in words, the first few. */
+  const quizPicks = (round: number): QuizSource[] =>
+    buildSession(cards.all, today, round, SESSION_CAP)
+      .cards.flatMap((card) => {
+        const info = describe(card, threads.all, known);
+        const source = info.gone || info.waiting ? null : quizSource(card, info);
+        return source ? [source] : [];
+      })
+      .slice(0, QUIZ_SIZE);
+  const canQuiz = useMemo(() => !!sample && ready && quizPicks(memory.round).length > 0, [sample, ready, cards.all, today, threads.all, known]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const startQuiz = async () => {
+    if (!ready || lock || !sample || writing.current) return;
+    const round = memory.round;
+    const sources = quizPicks(round);
+    if (sources.length === 0) return;
+    const control = new AbortController();
+    writing.current = control;
+    // A sitting with the cards themselves that has been finished gives way: one of the two is on the page.
+    setSession(null);
+    setQuiz({ phase: "making" });
+    setTab("session");
+    announce("Writing a short quiz from your cards.");
+    try {
+      const { text } = await sample(quizPrompt(course().title, sources), { modelTier: "default", cache: false, signal: control.signal });
+      if (control.signal.aborted) return;
+      const items = parseQuiz(text, sources, String(Date.now()));
+      if (items.length === 0) throw new Error("no question in the reply");
+      memory.round = round + 1;
+      flushSync(() => setQuiz({ phase: "on", items, index: 0, given: {} }));
+      announce(`Question 1 of ${items.length}.`);
+      cardHead.current?.focus({ preventScroll: true });
+    } catch {
+      // Stopped by the student or by leaving the page: nothing to say. Anything else: the page says that there is no quiz this time.
+      if (control.signal.aborted) return;
+      setQuiz({ phase: "failed" });
+      announce("The quiz could not be written this time.");
+    } finally {
+      if (writing.current === control) writing.current = null;
+    }
+  };
+  const stopQuiz = () => {
+    writing.current?.abort();
+    writing.current = null;
+    setQuiz(null);
+    announce("Stopped.");
+    top.current?.focus({ preventScroll: true });
+  };
+  const onQuiz = quiz?.phase === "on" ? quiz : null;
+  const quizItem = onQuiz && onQuiz.index < onQuiz.items.length ? onQuiz.items[onQuiz.index]! : null;
+  const quizCard = quizItem ? cards.all.find((c) => c.id === quizItem.cardId) : undefined;
+  const giveQuiz = (given: QuizGiven) => onQuiz && quizItem && setQuiz({ ...onQuiz, given: { ...onQuiz.given, [quizItem.cardId]: given } });
+  const recordQuiz = (r: CardResult) => {
+    if (!onQuiz || !quizItem || onQuiz.given[quizItem.cardId]?.result || !ready) return;
+    // The card may have been removed in another tab while the quiz was open: the answer then counts for nothing.
+    const box = quizCard ? (r === "right" ? Math.min(LAST_BOX, quizCard.box + 1) : 1) : undefined;
+    if (quizCard) cards.answer(quizCard, r);
+    setQuiz({ ...onQuiz, given: { ...onQuiz.given, [quizItem.cardId]: { ...onQuiz.given[quizItem.cardId], result: r, ...(box !== undefined ? { box } : {}) } } });
+    announce(box !== undefined ? outcomeLine(r, box) : r === "right" ? "Right." : "Not yet.");
+    setTimeout(() => after.current?.focus({ preventScroll: true }), 0);
+  };
+  const nextQuiz = () => {
+    if (!onQuiz) return;
+    const index = onQuiz.index + 1;
+    flushSync(() => setQuiz({ ...onQuiz, index }));
+    window.scrollTo(0, 0);
+    if (index < onQuiz.items.length) {
+      announce(`Question ${index + 1} of ${onQuiz.items.length}.`);
+      cardHead.current?.focus({ preventScroll: true });
+    } else {
+      announce("That was the last question of this quiz.");
+      top.current?.focus({ preventScroll: true });
+    }
+  };
+  const quizDone = onQuiz && onQuiz.index >= onQuiz.items.length;
+  const quizRight = onQuiz ? Object.values(onQuiz.given).filter((g) => g.result === "right").length : 0;
+  const quizGiven = quizItem ? onQuiz!.given[quizItem.cardId] : undefined;
+  const quizResult = quizGiven?.result;
+
   const start = () => {
     if (!ready || lock) return;
     const round = memory.round;
@@ -160,6 +261,7 @@ export function ReviewView({ cards, threads, progress, announce, memory }: { car
     resetCardWork(next.cards[0]!, threads.all, known, memory.kept);
     memory.round = round + 1;
     flushSync(() => {
+      setQuiz(null);
       setSession({ ...next, index: 0, round, results: {} });
       setTab("session");
     });
@@ -214,8 +316,8 @@ export function ReviewView({ cards, threads, progress, announce, memory }: { car
           Review
         </h1>
         <p className="lede">
-          Things you missed come back here after 1 day, then 3, 7 and 16 days, each time you get them right. Meeting them again just
-          before you would forget is what makes them stay. A session mixes cards from different lessons on purpose.
+          Things you missed come back here after 1 day, then 3, 7 and 16 days, each time you get them right. A quiz asks about a few of
+          them, in new words each time. Nothing has to be cleared in a day: what you do not get to waits for you.
         </p>
         {cards.load === "off" && <p className="notice">Saving is not available in this view, so your review cards last only until you close the page.</p>}
         <div className="tabs" role="group" aria-label="Parts of review">
@@ -259,7 +361,86 @@ export function ReviewView({ cards, threads, progress, announce, memory }: { car
             </section>
           )}
 
-          {tab === "session" && !lock && !session && (
+          {tab === "session" && !lock && quiz?.phase === "making" && (
+            <section className="review-panel" aria-label="Today's session" data-quiz="making">
+              <p className="review-count">
+                <strong>Writing your quiz…</strong>
+              </p>
+              <p className="margin-status">New questions are being written from a few of your cards. This takes a moment.</p>
+              <div className="exercise-actions">
+                <button type="button" className="btn" onClick={stopQuiz}>
+                  Stop
+                </button>
+              </div>
+            </section>
+          )}
+
+          {tab === "session" && !lock && onQuiz && quizItem && (
+            <section className="review-panel review-card review-quiz" aria-labelledby="review-card-title" data-card={quizItem.cardId} data-kind={quizItem.kind}>
+              <ReviewQuiz
+                key={`${onQuiz.index}/${quizItem.cardId}`}
+                item={quizItem}
+                position={`Question ${onQuiz.index + 1} of ${onQuiz.items.length}`}
+                headRef={cardHead}
+                given={onQuiz.given[quizItem.cardId] ?? {}}
+                onGiven={giveQuiz}
+                onResult={recordQuiz}
+                announce={announce}
+              />
+              {quizResult && (
+                <div className="review-after">
+                  <p className="review-rule" data-outcome={quizResult} tabIndex={-1} ref={after}>
+                    {quizGiven?.box !== undefined ? outcomeLine(quizResult, quizGiven.box) : "This card is no longer in your review."}
+                  </p>
+                  <div className="exercise-actions">
+                    <button type="button" className="btn btn-primary" data-next="" onClick={nextQuiz}>
+                      {onQuiz.index + 1 < onQuiz.items.length ? "Next question" : "Finish the quiz"}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+
+          {tab === "session" && !lock && onQuiz && quizDone && (
+            <section className="review-panel" aria-label="Quiz finished" data-quiz="done">
+              <p className="review-count">
+                <strong>
+                  Quiz finished: {quizRight} of {onQuiz.items.length} right.
+                </strong>
+              </p>
+              <p>What you got right comes back after a longer wait; the rest comes back tomorrow, asked another way.</p>
+              {dueLeft > 0 ? (
+                <>
+                  <p>
+                    {dueLeft} more {dueLeft === 1 ? "card is" : "cards are"} waiting. They keep: there is no need to do them today.
+                  </p>
+                  <div className="exercise-actions">
+                    <a className="btn btn-primary" href={homeHref}>
+                      Stop for today
+                    </a>
+                    {canQuiz && (
+                      <button type="button" className="btn" onClick={() => void startQuiz()}>
+                        Another short quiz
+                      </button>
+                    )}
+                    <button type="button" className="btn" onClick={start}>
+                      Review card by card
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div className="exercise-actions">
+                  <p className="exercise-sum">Nothing more is due today.</p>
+                  <a className="btn" href={homeHref}>
+                    Back to the course map
+                  </a>
+                </div>
+              )}
+            </section>
+          )}
+
+          {tab === "session" && !lock && !session && quiz?.phase !== "making" && !onQuiz && (
             <section className="review-panel" aria-label="Today's session">
               {cards.all.length === 0 ? (
                 <>
@@ -296,17 +477,39 @@ export function ReviewView({ cards, threads, progress, announce, memory }: { car
                       {dueLeft} {dueLeft === 1 ? "card is" : "cards are"} due today.
                     </strong>
                   </p>
-                  <div className="exercise-actions">
-                    <button type="button" className="btn btn-primary" onClick={start}>
-                      Start review
-                    </button>
-                  </div>
+                  {quiz?.phase === "failed" && (
+                    <p className="notice" data-quiz="failed">
+                      The quiz could not be written this time. Try again in a moment, or go through the cards themselves.
+                    </p>
+                  )}
+                  {canQuiz ? (
+                    <>
+                      <p>
+                        A short quiz asks about {Math.min(QUIZ_SIZE, dueLeft) === dueLeft ? (dueLeft === 1 ? "it" : "them") : `${QUIZ_SIZE} of them`} in new words: multiple
+                        choice, or a sentence or two of writing. {dueLeft > QUIZ_SIZE && "The others wait, and there is no need to clear them all."}
+                      </p>
+                      <div className="exercise-actions">
+                        <button type="button" className="btn btn-primary" data-start-quiz="" onClick={() => void startQuiz()}>
+                          {quiz?.phase === "failed" ? "Try the quiz again" : "Start a short quiz"}
+                        </button>
+                        <button type="button" className="btn" onClick={start}>
+                          Start review, card by card
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="exercise-actions">
+                      <button type="button" className="btn btn-primary" onClick={start}>
+                        Start review
+                      </button>
+                    </div>
+                  )}
                 </>
               )}
             </section>
           )}
 
-          {tab === "session" && !lock && session && current && (
+          {tab === "session" && !lock && !quiz && session && current && (
             <section className="review-panel review-card" aria-labelledby="review-card-title" data-card={current.id} data-kind={current.source.kind}>
               <ReviewCardView
                 key={`${session.round}/${session.index}/${current.id}`}
@@ -338,7 +541,7 @@ export function ReviewView({ cards, threads, progress, announce, memory }: { car
             </section>
           )}
 
-          {tab === "session" && !lock && session && finished && (
+          {tab === "session" && !lock && !quiz && session && finished && (
             <section className="review-panel" aria-label="Session finished">
               <p className="review-count">
                 <strong>
@@ -354,6 +557,11 @@ export function ReviewView({ cards, threads, progress, announce, memory }: { car
                     <button type="button" className="btn btn-primary" onClick={start}>
                       Continue with more cards
                     </button>
+                    {canQuiz && (
+                      <button type="button" className="btn" onClick={() => void startQuiz()}>
+                        A short quiz instead
+                      </button>
+                    )}
                     <a className="btn" href={homeHref}>
                       Stop for today
                     </a>
