@@ -5,10 +5,9 @@
   /* After the page's own typeface come KaTeX's fonts, which are inlined too: they supply the symbols
      the typeface lacks (Greek, arrows, the turnstile), the same on every device. System fonts are last. */
   --font-body: "Literata", "Tutor Symbols", KaTeX_Math, KaTeX_Typewriter, KaTeX_AMS, Georgia, "Times New Roman", serif;
-  /* Two families, as a textbook has: a serif for whatever is read at length, and a sans serif for headings, labels and buttons, with
-     its own monospace for code. */
-  --font-display: "Space Grotesk", "Tutor Symbols", KaTeX_Math, KaTeX_Typewriter, KaTeX_AMS, system-ui, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: "Space Mono", KaTeX_Typewriter, "Tutor Symbols", KaTeX_Math, KaTeX_AMS, ui-monospace, Menlo, Consolas, monospace;
+  /* One face for headings and text alike. */
+  --font-display: var(--font-body);
+  --font-mono: "Atkinson Hyperlegible Mono", KaTeX_Typewriter, "Tutor Symbols", KaTeX_Math, KaTeX_AMS, ui-monospace, Menlo, Consolas, monospace;
   /* The surface of paper: an uneven sheet with a light across it from one corner, so that its fibres throw the faintest shadows. Only
      the shadows are drawn, in a middle grey that is nearly clear: they darken a light theme a little and lighten a dark one. The browser
      draws it from a few numbers, as a tile that repeats without a seam. It lies under the text, on the page and on its cards. */
@@ -1260,8 +1259,3 @@ button.ostep-go { cursor: pointer; touch-action: manipulation; }
 .optional-note { max-width: 65ch; color: var(--muted); font-size: 0.95rem; }
 .written-model { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 .claim-table th[scope="col"]:first-child { width: 42%; }
-
-/* ---- The two typefaces ---- */
-/* What is read is in the serif face, which the page has from `body`. Headings are in the sans serif, and so is what is pressed or only
-   glanced at: the top bar, buttons, and the small labels in capitals. Last in the file, since most of these take `font: inherit` above. */
-.brand, .topnav, .btn, .strip-button, .course-link, .look-item, .section-tag, .example-tag, .tool-tag, .tool-name, .pager-dir, .turn-who, .hint-tag, .dnode-name, .picture-title, .contents-part, .timer { font-family: var(--font-display); }

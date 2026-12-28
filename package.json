@@ -57,9 +57,8 @@
     "check": "npm run typecheck && npm test && npm run e2e"
   },
   "dependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-mono": "^5.3.1",
     "@fontsource-variable/literata": "^6.0.1",
-    "@fontsource-variable/space-grotesk": "^6.0.1",
-    "@fontsource/space-mono": "^6.0.1",
     "katex": "^0.19.1"
   },
   "peerDependencies": {
