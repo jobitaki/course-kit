@@ -4,9 +4,14 @@
 :root {
   /* After the page's own typeface come KaTeX's fonts, which are inlined too: they supply the symbols
      the typeface lacks (Greek, arrows, the turnstile), the same on every device. System fonts are last. */
-  --font-body: "Atkinson Hyperlegible Next", "Tutor Symbols", KaTeX_Math, KaTeX_Typewriter, KaTeX_AMS, Verdana, system-ui, sans-serif;
+  --font-body: "Literata", "Tutor Symbols", KaTeX_Math, KaTeX_Typewriter, KaTeX_AMS, Georgia, "Times New Roman", serif;
+  /* One face for headings and text alike. */
   --font-display: var(--font-body);
   --font-mono: "Atkinson Hyperlegible Mono", KaTeX_Typewriter, "Tutor Symbols", KaTeX_Math, KaTeX_AMS, ui-monospace, Menlo, Consolas, monospace;
+  /* The surface of paper: an uneven sheet with a light across it from one corner, so that its fibres throw the faintest shadows. Only
+     the shadows are drawn, in a middle grey that is nearly clear: they darken a light theme a little and lighten a dark one. The browser
+     draws it from a few numbers, as a tile that repeats without a seam. It lies under the text, on the page and on its cards. */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='p' color-interpolation-filters='sRGB' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.12 0.2' numOctaves='5' seed='7' stitchTiles='stitch'/%3E%3CfeDiffuseLighting lighting-color='white' surfaceScale='1.5'%3E%3CfeDistantLight azimuth='45' elevation='60'/%3E%3C/feDiffuseLighting%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.35 0 0 0 0 0.35 -0.25 0 0 0 0.217'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
 }
 /* Paper */
 :root, [data-look="paper"] {
@@ -173,15 +178,18 @@ html, body { margin: 0; }
 :root { --strip: 0px; scroll-padding-top: var(--strip); }
 :root[data-strip="pinned"] { --strip: 44px; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* The page is a book's: a serif face, square corners everywhere (the browser's own round ones on boxes and buttons too), rules for edges. */
+button, input, select, textarea { border-radius: 0; }
 body {
-  background: var(--paper);
+  background: var(--paper) var(--grain);
   color: var(--ink);
   font-family: var(--font-body);
   font-size: 17px;
   line-height: 1.6;
 }
-h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.2; }
-h1 { font-size: 1.8rem; font-weight: 700; }
+h1, h2, h3 { text-wrap: balance; margin: 0; line-height: 1.2; }
+h1, h2, h3, h4, h5, h6 { font-family: var(--font-display); }
+h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.015em; }
 h2 { font-size: 1.3rem; font-weight: 700; }
 h3 { font-size: 1rem; font-weight: 700; }
 h1:focus { outline: none; }
@@ -222,31 +230,31 @@ main { min-width: 0; position: relative; }
 .status-lines {
   list-style: none; margin: -12px 0 0; padding: 10px 14px;
   display: flex; flex-direction: column; gap: 6px;
-  background: var(--note); border-left: 3px solid var(--warn); border-radius: 4px;
+  background: var(--note); border-left: 3px solid var(--warn);
   font-size: 0.92rem;
 }
 /* How far into the course: a thin bar with a segment for each unit, and a line of text. One link lies over both, 44px high, and that is
    the height of the whole strip. Beside it are the Contents button and the one that lets the strip scroll away. */
-.course-strip { z-index: 10; display: flex; align-items: stretch; gap: 2px; height: 44px; margin: 0 -20px; padding: 0 20px; background: var(--paper); border-bottom: 1px solid var(--line); }
+.course-strip { z-index: 10; display: flex; align-items: stretch; gap: 2px; height: 44px; margin: 0 -20px; padding: 0 20px; background: var(--paper) var(--grain); border-bottom: 1px solid var(--edge); }
 .course-strip[data-pinned] { position: sticky; top: 0; }
 /* It is always in view: taking the focus must not scroll the page to bring it out from under itself. */
 .course-strip :is(a, button) { scroll-margin-top: calc(-1 * var(--strip)); }
 .strip-button {
   flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; height: 44px; padding: 0 8px;
-  font: inherit; font-size: 0.8rem; font-weight: 600; color: var(--muted); background: none; border: 0; border-radius: 6px; cursor: pointer; touch-action: manipulation;
+  font: inherit; font-size: 0.8rem; font-weight: 600; color: var(--muted); background: none; border: 0; cursor: pointer; touch-action: manipulation;
 }
 .strip-button:last-child { padding-right: 0; }
 .strip-button:hover, .strip-button[aria-expanded="true"] { color: var(--accent); }
 .strip-button:focus-visible, .course-link:focus-visible { outline-offset: -2px; }
 .course-bar { position: relative; flex: 1; min-width: 0; margin-right: 6px; padding-top: 6px; }
 .course-track { display: flex; align-items: center; gap: 3px; height: 10px; }
-.course-part { flex: 1 1 0; min-width: 0; height: 6px; overflow: hidden; background: var(--bar-rest); border-radius: 2px; }
+.course-part { flex: 1 1 0; min-width: 0; height: 6px; overflow: hidden; background: var(--bar-rest); }
 .course-part > span { display: block; height: 100%; background: var(--bar); }
 .course-part-current { height: 10px; box-shadow: 0 0 0 1px var(--edge); }
 .course-part-current > span { background: var(--accent); }
 .course-part-picked { box-shadow: 0 0 0 1px var(--accent); }
 .course-link {
-  position: absolute; inset: 0 0 -1px; display: grid; align-items: end; border-radius: 4px;
+  position: absolute; inset: 0 0 -1px; display: grid; align-items: end;
   font-size: 0.8rem; line-height: 18px; padding-bottom: 7px;
   color: var(--muted); text-decoration: none; touch-action: manipulation;
 }
@@ -259,15 +267,15 @@ main { min-width: 0; position: relative; }
 /* The color themes and the focus timer: a button each at the end of the top row. */
 .topbar-tools { display: flex; flex: none; }
 .look { position: relative; flex: none; }
-.look-button, .timer-button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; color: var(--muted); background: none; border: 0; border-radius: 6px; cursor: pointer; touch-action: manipulation; }
+.look-button, .timer-button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; color: var(--muted); background: none; border: 0; cursor: pointer; touch-action: manipulation; }
 .look-button:hover, .look-button[aria-expanded="true"], .timer-button:hover, .timer-button[aria-pressed="true"] { color: var(--accent); }
 .look-list {
   position: absolute; z-index: 25; top: 100%; right: 0; width: 236px; max-width: calc(100vw - 24px); padding: 6px;
-  background: var(--sheet); border: 1px solid var(--edge); border-radius: 10px; box-shadow: 0 6px 24px var(--shadow);
+  background: var(--sheet); border: 1px solid var(--edge); box-shadow: 0 6px 24px var(--shadow);
 }
 .look-item {
   display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 5px 8px;
-  font: inherit; text-align: left; color: var(--ink); background: none; border: 0; border-radius: 6px; cursor: pointer; touch-action: manipulation;
+  font: inherit; text-align: left; color: var(--ink); background: none; border: 0; cursor: pointer; touch-action: manipulation;
 }
 .look-item:hover { background: var(--note); }
 .look-item:focus-visible { outline-offset: -2px; }
@@ -275,13 +283,14 @@ main { min-width: 0; position: relative; }
 .look-item[aria-checked="true"] .look-name { font-weight: 700; }
 .look-about { font-size: 0.85rem; color: var(--muted); }
 .look-tick { margin-left: auto; font-weight: 700; color: var(--accent); }
-.swatch { flex: none; display: flex; width: 34px; height: 24px; border: 1px solid var(--edge); border-radius: 5px; overflow: hidden; }
+.swatch { flex: none; display: flex; width: 34px; height: 24px; border: 1px solid var(--edge); overflow: hidden; }
 .swatch-part { flex: 1; display: flex; align-items: center; justify-content: center; gap: 2px; background: var(--paper); }
-.swatch-part::before, .swatch-part::after { content: ""; width: 5px; height: 12px; border-radius: 1px; background: var(--ink); }
+.swatch-part::before, .swatch-part::after { content: ""; width: 5px; height: 12px; background: var(--ink); }
 .swatch-part::after { background: var(--accent); }
 @media (max-width: 700px) {
   .topbar-tools { order: 1; }
-  .topnav { order: 2; flex-basis: 100%; margin-left: 0; }
+  /* The four links keep to one row on a phone. */
+  .topnav { order: 2; flex-basis: 100%; margin-left: 0; column-gap: 16px; font-size: 1rem; }
 }
 
 /* ---- Buttons ---- */
@@ -290,7 +299,6 @@ main { min-width: 0; position: relative; }
   min-height: 44px; touch-action: manipulation;
   font: inherit; font-weight: 600;
   padding: 7px 18px;
-  border-radius: 6px;
   border: 1px solid var(--edge);
   background: var(--sheet);
   color: var(--ink);
@@ -311,7 +319,7 @@ main { min-width: 0; position: relative; }
 .map-head { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
 .lede { max-width: 65ch; color: var(--muted); }
 .unit {
-  background: var(--sheet); border: 1px solid var(--line); border-radius: 8px;
+  background: var(--sheet) var(--grain); border: 1px solid var(--line);
   padding: 22px 24px; display: flex; flex-direction: column; gap: 18px;
 }
 .unit-head { display: flex; flex-direction: column; gap: 4px; }
@@ -327,12 +335,12 @@ main { min-width: 0; position: relative; }
   display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 20px;
   min-height: 48px; padding: 10px 4px;
 }
-.section-link { color: var(--ink); text-decoration: none; touch-action: manipulation; border-radius: 4px; }
+.section-link { color: var(--ink); text-decoration: none; touch-action: manipulation; }
 .section-link:hover .section-title { color: var(--accent); text-decoration: underline; }
 .section-link .section-title { font-weight: 600; }
 .planned .section-title { color: var(--muted); }
 .section-meta { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 0.85rem; color: var(--muted); }
-.section-ref { font-family: var(--font-mono); font-size: 0.8rem; }
+.section-ref { font-style: italic; }
 .section-state { font-weight: 600; }
 .section-read, .section-done { color: var(--done); }
 .section-done::before { content: "✓ "; }
@@ -362,20 +370,20 @@ main { min-width: 0; position: relative; }
 .sheet-main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .passage {
   position: relative;
-  background: var(--sheet);
+  background: var(--sheet) var(--grain);
   border: 1px solid var(--line);
-  border-radius: 8px;
   padding: var(--card-pad-y) var(--card-pad);
   display: flex;
   flex-direction: column;
   gap: 18px;
   min-width: 0;
 }
-.passage-head { display: flex; flex-direction: column; gap: 8px; }
+/* The head of a lesson as a chapter opens in a book: its number in small capitals, its title, and a double rule. */
+.passage-head { display: flex; flex-direction: column; gap: 8px; padding-bottom: 14px; border-bottom: 3px double var(--edge); }
 .section-tag {
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  letter-spacing: 0.04em;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -392,14 +400,14 @@ main { min-width: 0; position: relative; }
   flex: none;
   width: 44px; height: 44px; margin: -8px -12px -8px auto; padding: 0;
   display: grid; place-items: center;
-  font: inherit; color: var(--muted); background: none; border: 0; border-radius: 6px;
+  font: inherit; color: var(--muted); background: none; border: 0;
   cursor: pointer;
   touch-action: manipulation;
 }
 .ask-mark {
   display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 3px;
   font-size: 0.75rem; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums;
-  border: 1px solid var(--edge); border-radius: 10px;
+  border: 1px solid var(--edge);
 }
 .block-ask:hover, .block-ask:focus-visible, .block-ask[aria-expanded="true"] { color: var(--accent); }
 .block-ask:hover .ask-mark, .block-ask:focus-visible .ask-mark, .block-ask[aria-expanded="true"] .ask-mark { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
@@ -422,13 +430,12 @@ main { min-width: 0; position: relative; }
   padding: 12px 14px;
   border-left: 3px solid var(--accent);
   background: var(--formula);
-  border-radius: 0 4px 4px 0;
 }
 .rule-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-width: 0; }
 .rule-math-wrap { flex: 1; min-width: 0; }
 .rule-math, .derivation { min-width: 0; overflow-x: auto; padding: 6px 2px; }
 /* Math that is wider than its place: an edge on the side where more is waiting, and a line saying so. */
-.wide-math[data-wide] { border-right: 3px double var(--edge); border-radius: 2px; }
+.wide-math[data-wide] { border-right: 3px double var(--edge); }
 .wide-hint { font-size: 0.85rem; color: var(--muted); }
 .rule .katex-display, .derivation .katex-display { margin: 0; }
 .rule-name { font-family: var(--font-mono); font-size: 0.85rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
@@ -440,14 +447,13 @@ main { min-width: 0; position: relative; }
 /* Math uses the page's typeface too. KaTeX's own fonts stay as the fallback for
    symbols the typeface lacks, such as the long arrow. */
 .katex, .katex .mathnormal, .katex .mathrm, .katex .mathit, .katex .mathsf, .katex .textsf {
-  font-family: "Atkinson Hyperlegible Next", KaTeX_Main, KaTeX_Math, "Times New Roman", serif;
+  font-family: "Literata", KaTeX_Main, KaTeX_Math, "Times New Roman", serif;
 }
 .katex .mathtt, .katex .texttt { font-family: var(--font-mono); letter-spacing: -0.01em; font-size: 0.95em; }
 code {
   font-family: var(--font-mono);
   font-size: 0.92em;
   background: var(--code);
-  border-radius: 3px;
   padding: 1px 4px;
   white-space: nowrap;
 }
@@ -480,7 +486,7 @@ code.code-long { white-space: normal; overflow-wrap: anywhere; -webkit-box-decor
 }
 
 /* A proof technique. A full thin frame sets it apart from a rule (a filled strip with an accent edge) and an example (an edge only). */
-.tool { border: 1px solid var(--edge); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.tool { border: 1px solid var(--edge); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .tool-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
 .tool-tag { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); }
 /* What a tool or a move works on: a mark and the words, as quiet as a note. */
@@ -501,7 +507,7 @@ code.code-long { white-space: normal; overflow-wrap: anywhere; -webkit-box-decor
 /* ---- Toolkit ---- */
 .tool-table { width: 100%; border-collapse: collapse; }
 .tool-table th, .tool-table td { text-align: left; vertical-align: top; padding: 6px 10px 6px 0; border-top: 1px solid var(--line); }
-.tool-table thead th { border-top: 0; font-size: 0.92rem; color: var(--muted); }
+.tool-table thead th { border-top: 0; border-bottom: 1px solid var(--edge); font-size: 0.92rem; color: var(--muted); }
 .tool-table tbody th { font-weight: 600; padding-top: 16px; }
 .tool-table tbody code { white-space: nowrap; }
 /* On a phone three columns have to share the width: a long shape breaks rather than push the page wide. */
@@ -526,7 +532,7 @@ code.code-long { white-space: normal; overflow-wrap: anywhere; -webkit-box-decor
 .tool-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 18px; }
 .tools-panel .tool-list, .toolkit .tool-list { gap: 0; border-bottom: 1px solid var(--line); }
 /* One line of a list of tools; the rest of the card opens under it. */
-.tool-row { display: block; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 0; }
+.tool-row { display: block; border: 0; border-top: 1px solid var(--line); padding: 0; }
 .tool-row > summary { list-style: none; cursor: pointer; min-height: 44px; padding: 9px 28px 9px 0; position: relative; }
 .tool-row > summary::-webkit-details-marker { display: none; }
 .tool-row > summary::after { content: ""; position: absolute; right: 6px; top: 18px; width: 8px; height: 8px; border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
@@ -556,7 +562,7 @@ code.code-long { white-space: normal; overflow-wrap: anywhere; -webkit-box-decor
   min-height: 44px; padding: 8px 16px;
   font: inherit; font-weight: 700;
   color: var(--accent-ink); background: var(--accent);
-  border: 0; border-radius: 22px;
+  border: 0;
   cursor: pointer; touch-action: manipulation;
 }
 .bubble {
@@ -564,7 +570,6 @@ code.code-long { white-space: normal; overflow-wrap: anywhere; -webkit-box-decor
   padding: 14px;
   background: var(--sheet);
   border: 1px solid var(--accent);
-  border-radius: 10px;
   /* Never taller than what is really visible (less when an on-screen keyboard is up). */
   max-height: min(70vh, 560px);
   max-height: min(calc(var(--visible-height, 100dvh) - var(--strip) - 24px), 560px);
@@ -589,7 +594,6 @@ textarea {
   color: var(--ink);
   background: var(--paper);
   border: 1px solid var(--edge);
-  border-radius: 6px;
   padding: 10px 12px;
   resize: vertical;
 }
@@ -604,7 +608,7 @@ textarea:disabled { opacity: 0.6; }
 .question-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
 .question {
   display: flex; flex-direction: column; gap: 12px;
-  padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper);
+  padding: 16px; border: 1px solid var(--line); background: var(--paper);
 }
 .question textarea { background: var(--sheet); }
 .question-head { display: flex; align-items: flex-start; gap: 8px; }
@@ -616,7 +620,7 @@ textarea:disabled { opacity: 0.6; }
 /* A model answer of many sentences is not read in half a column: the two answers stand one below the other. */
 .answers-long { grid-template-columns: minmax(0, 1fr); }
 .answers-long .answer-model p + p { margin-top: 8px; }
-.answer { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 6px; background: var(--sheet); border: 1px solid var(--line); }
+.answer { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; background: var(--sheet); border: 1px solid var(--line); }
 .answer h3 { font-size: 0.78rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
 .answer-model { border-color: var(--accent); }
 .answer-text { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -628,7 +632,7 @@ textarea:disabled { opacity: 0.6; }
 .pager-link {
   display: flex; flex-direction: column; justify-content: center; gap: 2px;
   min-height: 56px; padding: 10px 16px;
-  border: 1px solid var(--line); border-radius: 8px; background: var(--sheet);
+  border: 1px solid var(--line); background: var(--sheet);
   color: var(--ink); text-decoration: none; touch-action: manipulation;
 }
 .pager-link:hover { border-color: var(--accent); }
@@ -643,7 +647,6 @@ textarea:disabled { opacity: 0.6; }
 .note {
   background: var(--note);
   border: 1px solid var(--line);
-  border-radius: 6px;
   padding: 12px 14px;
   display: flex; flex-direction: column; gap: 10px;
   font-size: 0.92rem;
@@ -656,7 +659,7 @@ textarea:disabled { opacity: 0.6; }
   color: var(--muted); font-style: italic;
 }
 .turn { display: flex; flex-direction: column; gap: 2px; }
-.turn-who { font-family: var(--font-mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.turn-who { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
 .turn-professor .turn-who { color: var(--accent); }
 .turn-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .note-meta { font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -672,7 +675,7 @@ textarea:disabled { opacity: 0.6; }
   width: max-content; max-width: calc(100% - 24px);
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
   padding: 8px 12px 8px 16px;
-  background: var(--sheet); border: 1px solid var(--accent); border-radius: 10px;
+  background: var(--sheet); border: 1px solid var(--accent);
   box-shadow: 0 6px 24px var(--shadow);
   font-size: 0.92rem;
 }
@@ -688,7 +691,7 @@ textarea:disabled { opacity: 0.6; }
 .contents-lessons, .contents-places { list-style: none; margin: 0; padding: 0; }
 .contents-item {
   display: flex; align-items: center; gap: 2px; width: 100%; min-height: 44px; padding: 5px 6px 5px 0;
-  font: inherit; text-align: left; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; background: none; border: 0; border-radius: 4px; cursor: pointer; touch-action: manipulation;
+  font: inherit; text-align: left; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; background: none; border: 0; cursor: pointer; touch-action: manipulation;
 }
 .contents-item:hover { color: var(--accent); text-decoration: underline; }
 .contents-item:focus-visible { outline-offset: -2px; }
@@ -707,7 +710,7 @@ textarea:disabled { opacity: 0.6; }
 .contents-panel {
   position: sticky; top: calc(var(--strip) + 12px); pointer-events: auto;
   max-height: min(62vh, 560px); overflow-y: auto; overscroll-behavior: contain;
-  padding: 0 12px 12px; background: var(--sheet); border: 1px solid var(--line); border-radius: 8px;
+  padding: 0 12px 12px; background: var(--sheet); border: 1px solid var(--line);
 }
 .contents-panel[data-gave-way] { visibility: hidden; }
 .contents-panel > .contents-head { position: sticky; top: 0; z-index: 2; height: 44px; display: flex; align-items: center; justify-content: space-between; background: var(--sheet); }
@@ -720,8 +723,8 @@ textarea:disabled { opacity: 0.6; }
 }
 @media (min-width: 1440px) { .contents-lane { width: 216px; } }
 /* In place of the button in the bar, when that is out of sight. */
-.contents-edge { position: fixed; z-index: 3; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; color: var(--ink); background: none; border: 0; border-radius: 10px; cursor: pointer; touch-action: manipulation; }
-.contents-edge > span { display: grid; place-items: center; width: 38px; height: 38px; background: var(--sheet); border: 1px solid var(--edge); border-radius: 10px; box-shadow: 0 2px 8px var(--shadow); }
+.contents-edge { position: fixed; z-index: 3; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; color: var(--ink); background: none; border: 0; cursor: pointer; touch-action: manipulation; }
+.contents-edge > span { display: grid; place-items: center; width: 38px; height: 38px; background: var(--sheet); border: 1px solid var(--edge); box-shadow: 0 2px 8px var(--shadow); }
 
 /* ---- The focus timer ---- */
 /* It floats over the page and takes no room in it. Where it stands is worked out in timerPlace.ts. */
@@ -729,12 +732,12 @@ textarea:disabled { opacity: 0.6; }
 .timer[data-side="right"] { align-items: flex-end; }
 .timer[data-stage="break"] { --stage: var(--rest); }
 .timer[data-no-place] { opacity: 0.35; pointer-events: none; }
-.timer-pill { display: grid; place-items: center; width: 116px; height: 44px; padding: 0; font: inherit; color: var(--ink); background: none; border: 0; border-radius: 10px; cursor: pointer; }
-.timer-pill-in { display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 4px 9px 7px; background: var(--sheet); border: 1px solid var(--edge); border-radius: 10px; box-shadow: 0 2px 8px var(--shadow); }
+.timer-pill { display: grid; place-items: center; width: 116px; height: 44px; padding: 0; font: inherit; color: var(--ink); background: none; border: 0; cursor: pointer; }
+.timer-pill-in { display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 4px 9px 7px; background: var(--sheet); border: 1px solid var(--edge); box-shadow: 0 2px 8px var(--shadow); }
 .timer-small { display: flex; justify-content: space-between; font-size: 0.78rem; line-height: 1.3; color: var(--muted); font-variant-numeric: tabular-nums; }
-.timer-track { display: block; height: 4px; overflow: hidden; background: var(--bar-rest); border-radius: 2px; }
-.timer-track > span { display: block; height: 100%; background: var(--stage); border-radius: 2px; }
-.timer-card { display: flex; flex-direction: column; gap: 6px; width: 252px; padding: 6px 14px; background: var(--sheet); border: 1px solid var(--edge); border-radius: 10px; box-shadow: 0 6px 24px var(--shadow); }
+.timer-track { display: block; height: 4px; overflow: hidden; background: var(--bar-rest); }
+.timer-track > span { display: block; height: 100%; background: var(--stage); }
+.timer-card { display: flex; flex-direction: column; gap: 6px; width: 252px; padding: 6px 14px; background: var(--sheet); border: 1px solid var(--edge); box-shadow: 0 6px 24px var(--shadow); }
 .timer-card .timer-track { height: 6px; }
 .timer-head, .timer-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .timer-row > .btn-small { padding-left: 10px; padding-right: 10px; }
@@ -744,7 +747,7 @@ textarea:disabled { opacity: 0.6; }
 .timer-time { font-size: 2rem; font-weight: 700; line-height: 1.1; text-align: center; font-variant-numeric: tabular-nums; }
 .timer-break, .timer-count { font-size: 0.88rem; }
 .timer-count { color: var(--muted); }
-.timer-notice { max-width: 252px; padding: 8px 12px; font-size: 0.88rem; line-height: 1.4; background: var(--sheet); border: 1px solid var(--stage); border-radius: 8px; box-shadow: 0 2px 8px var(--shadow); }
+.timer-notice { max-width: 252px; padding: 8px 12px; font-size: 0.88rem; line-height: 1.4; background: var(--sheet); border: 1px solid var(--stage); box-shadow: 0 2px 8px var(--shadow); }
 
 /* ---- Practice: exercises ---- */
 .practice { display: flex; flex-direction: column; gap: 14px; padding-top: 18px; border-top: 1px solid var(--line); min-width: 0; }
@@ -757,7 +760,7 @@ textarea:disabled { opacity: 0.6; }
 .exercise-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .exercise {
   display: flex; flex-direction: column; gap: 12px; min-width: 0;
-  padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper);
+  padding: 16px; border: 1px solid var(--line); background: var(--paper);
 }
 .exercise[data-status="done"] { border-left: 3px solid var(--done); }
 .exercise-head { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
@@ -767,7 +770,7 @@ textarea:disabled { opacity: 0.6; }
 .exercise-toggle {
   display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 4px 0;
   font: inherit; font-weight: 700; text-align: left; color: var(--ink);
-  background: none; border: 0; border-radius: 4px; cursor: pointer; touch-action: manipulation;
+  background: none; border: 0; cursor: pointer; touch-action: manipulation;
 }
 /* Drawn, not a character: no font on the page has ▸, and a fallback font would differ from device to device. */
 .exercise-toggle::before { content: ""; flex: none; width: 0; height: 0; border-style: solid; border-width: 5px 0 5px 8px; border-color: transparent; border-left-color: var(--muted); }
@@ -785,7 +788,7 @@ textarea:disabled { opacity: 0.6; }
   min-height: 44px; max-width: 100%;
   font-family: var(--font-mono); font-size: max(1rem, 16px); /* 16px or more stops iPad zooming in on focus */
   color: var(--ink); background: var(--sheet);
-  border: 1px solid var(--edge); border-radius: 6px;
+  border: 1px solid var(--edge);
   padding: 8px 10px;
 }
 .term-field { display: block; width: 100%; min-width: 0; resize: none; overflow: hidden; line-height: 1.5; overflow-wrap: anywhere; }
@@ -799,7 +802,7 @@ textarea:disabled { opacity: 0.6; }
 .symbol {
   min-width: 44px; min-height: 44px; padding: 0 10px;
   font-family: var(--font-mono); font-size: 1.15rem; color: var(--ink);
-  background: var(--sheet); border: 1px solid var(--edge); border-radius: 6px;
+  background: var(--sheet); border: 1px solid var(--edge);
   cursor: pointer; touch-action: manipulation;
 }
 .symbol-help { font-size: 0.85rem; color: var(--muted); }
@@ -811,7 +814,7 @@ textarea:disabled { opacity: 0.6; }
 .choice[aria-pressed="true"]::before { content: "✓"; margin-right: 8px; font-weight: 700; }
 .choice[aria-pressed="true"]:disabled { opacity: 0.85; }
 
-.verdict { padding: 10px 14px; border-radius: 0 4px 4px 0; background: var(--sheet); border-left: 3px solid var(--edge); max-width: 70ch; overflow-wrap: anywhere; }
+.verdict { padding: 10px 14px; background: var(--sheet); border-left: 3px solid var(--edge); max-width: 70ch; overflow-wrap: anywhere; }
 .verdict-ok { border-left-color: var(--done); }
 /* Wrong is the danger color, lightly: the edge and the one word. Amber is kept for what is unfinished or waiting. */
 .verdict-bad { border-left-color: var(--danger); }
@@ -821,7 +824,7 @@ textarea:disabled { opacity: 0.6; }
 .verdict:focus-visible, .hint:focus-visible, .dnode:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 .hints { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-.hint { padding: 8px 12px; background: var(--note); border-radius: 6px; max-width: 70ch; font-size: 0.95rem; }
+.hint { padding: 8px 12px; background: var(--note); max-width: 70ch; font-size: 0.95rem; }
 .hint-tag { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); margin-right: 4px; }
 
 /* Stages of a derivation family */
@@ -833,7 +836,7 @@ textarea:disabled { opacity: 0.6; }
 /* The derivation as a stack: a line, its rule, and what it rests on indented under it. */
 .derive { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .dnode { display: flex; flex-direction: column; gap: 8px; min-width: 0; scroll-margin: 16px; }
-.dnode-line { display: flex; align-items: flex-start; gap: 8px; min-width: 0; padding: 8px 10px; background: var(--sheet); border: 1px solid var(--line); border-radius: 6px; }
+.dnode-line { display: flex; align-items: flex-start; gap: 8px; min-width: 0; padding: 8px 10px; background: var(--sheet); border: 1px solid var(--line); }
 .dnode-bad > .dnode-line { border: 2px solid var(--danger); }
 .dnode-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .dnode-name { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
@@ -842,7 +845,7 @@ textarea:disabled { opacity: 0.6; }
 .dnode-given { flex: 0 1 auto; min-width: 0; padding: 6px 8px; font-size: 1rem; }
 .dnode-by { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .dnode-by-word { font-size: 0.9rem; color: var(--muted); }
-.dnode-msg { padding: 8px 12px; border-left: 3px solid var(--warn); background: var(--sheet); border-radius: 0 4px 4px 0; max-width: 70ch; overflow-wrap: anywhere; }
+.dnode-msg { padding: 8px 12px; border-left: 3px solid var(--warn); background: var(--sheet); max-width: 70ch; overflow-wrap: anywhere; }
 .dnode-msg strong { color: var(--warn); }
 .dnode-note { padding: 0 4px; max-width: 65ch; font-size: 0.95rem; }
 .dnode-premises { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin-left: 4px; padding-left: 12px; border-left: 3px solid var(--line); }
@@ -876,7 +879,7 @@ textarea:disabled { opacity: 0.6; }
 .due-badge {
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 1.5em; height: 1.5em; margin-left: 6px; padding: 0 6px;
-  border-radius: 999px; background: var(--accent); color: var(--accent-ink);
+  background: var(--accent); color: var(--accent-ink);
   font-size: 0.78rem; font-weight: 700; font-variant-numeric: tabular-nums;
 }
 .map-today { list-style: none; margin: 0; padding: 0; align-self: stretch; display: flex; flex-direction: column; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
@@ -889,7 +892,7 @@ textarea:disabled { opacity: 0.6; }
 .tab[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
 .review-panel {
   display: flex; flex-direction: column; gap: 12px; min-width: 0;
-  background: var(--sheet); border: 1px solid var(--line); border-radius: 8px; padding: 20px;
+  background: var(--sheet) var(--grain); border: 1px solid var(--line); padding: 20px;
 }
 .review-panel h2:focus, .review-card-head h2:focus, .office-log h2:focus { outline: none; }
 .review-count { font-size: 1.1rem; }
@@ -921,7 +924,7 @@ textarea:disabled { opacity: 0.6; }
 .office-search { display: flex; flex-direction: column; gap: 6px; }
 .search-field {
   width: 100%; min-height: 44px; font: inherit; font-size: max(1rem, 16px);
-  color: var(--ink); background: var(--sheet); border: 1px solid var(--edge); border-radius: 6px; padding: 8px 12px;
+  color: var(--ink); background: var(--sheet); border: 1px solid var(--edge); padding: 8px 12px;
 }
 .office-count { font-size: 0.9rem; color: var(--muted); }
 .office-unit { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding-top: 14px; border-top: 1px solid var(--line); }
@@ -929,11 +932,11 @@ textarea:disabled { opacity: 0.6; }
 .office-place { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .office-place-title { font-size: 0.95rem; color: var(--muted); }
 .office-place-title strong { color: var(--ink); }
-mark { background: var(--mark); color: var(--ink); border-radius: 2px; padding: 0 1px; }
+mark { background: var(--mark); color: var(--ink); padding: 0 1px; }
 .note-arrived { border-color: var(--accent); border-width: 2px; }
 .note-card[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 
-.exam-rules { max-width: 70ch; padding: 10px 14px; background: var(--note); border-left: 3px solid var(--accent); border-radius: 0 4px 4px 0; }
+.exam-rules { max-width: 70ch; padding: 10px 14px; background: var(--note); border-left: 3px solid var(--accent); }
 .exam-item { background: var(--sheet); }
 .exam-item .exercise-title { font-size: 1.05rem; }
 .exam-item .exercise-meta a { display: inline-flex; align-items: center; min-height: 44px; }
@@ -1023,14 +1026,13 @@ mark { background: var(--mark); color: var(--ink); border-radius: 2px; padding: 
 main:focus { outline: none; }
 /* A two-state switch as two buttons side by side; the pressed one is the state. */
 .segmented { display: inline-flex; flex-wrap: wrap; }
-.segment { border-radius: 0; margin-left: -1px; }
-.segment:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
-.segment:last-child { border-radius: 0 6px 6px 0; }
+.segment { margin-left: -1px; }
+.segment:first-child { margin-left: 0; }
 .segment[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); position: relative; }
 .segment[aria-pressed="true"]::before { content: ""; width: 0.45em; height: 0.8em; margin: -0.2em 0.6em 0 0.15em; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .rule-toggle { display: flex; flex-direction: column; align-items: stretch; gap: 10px; min-width: 0; }
 .rule-toggle > .segmented { align-self: flex-start; }
-.try-it { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px dashed var(--edge); border-radius: 6px; min-width: 0; }
+.try-it { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px dashed var(--edge); min-width: 0; }
 .try-row { display: flex; align-items: flex-start; gap: 8px; }
 .try-row .term-field { flex: 1; min-width: 0; }
 .try-out { display: flex; flex-direction: column; gap: 6px; font-size: 0.95rem; overflow-wrap: anywhere; }
@@ -1038,12 +1040,12 @@ main:focus { outline: none; }
 /* The hint button stands at the end of the row of buttons, quietly. */
 .hint-more { margin-left: auto; padding-right: 0; }
 /* One part of the page that could not be drawn; the rest goes on. */
-.part-failed { padding: 12px 14px; border: 1px dashed var(--edge); border-radius: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.part-failed { padding: 12px 14px; border: 1px dashed var(--edge); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .part-failed p { margin: 0; }
 
 /* ---- Building a proof ------------------------------------------------------------ */
 .pstate-title { margin: 0; font-size: 0.95rem; font-weight: 700; }
-.claim { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; background: var(--formula); border-radius: 6px; min-width: 0; }
+.claim { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; background: var(--formula); min-width: 0; }
 .claim-goal { font-size: 1.1rem; }
 .claim-goal .code-long, .fact .code-long { background: none; padding: 0; border: 0; }
 .claim-english, .pstate-english, .place-lead { max-width: 65ch; font-size: 0.95rem; }
@@ -1081,14 +1083,12 @@ main:focus { outline: none; }
     /* Measured from inside the exercise's own 1px frame. On the left it starts on the card's right edge, and hides that edge. */
     top: calc(-1 * var(--card-pad-y) - 2px); bottom: calc(-1 * var(--card-pad-y) - 2px);
     right: calc(-1 * var(--card-pad) - 2px); width: calc(var(--notes-gap) + var(--notes) + 1px);
-    background: var(--sheet); border: 1px solid var(--line); border-left: 0; border-radius: 0 8px 8px 0;
+    background: var(--sheet) var(--grain); border: 1px solid var(--line); border-left: 0;
   }
-  /* At the end of a card on a practice page the piece goes on from the card's lower edge: it begins before the round corner. */
-  .practice-page .exercise:last-child:has(.proof, .compare)::before { width: calc(var(--notes-gap) + var(--notes) + 10px); }
   /* Two in a row share one piece: the second lies over the end of the first. */
-  .sheet .exercise:has(.proof, .compare) + .exercise:has(.proof, .compare)::before { border-top: 0; border-top-right-radius: 0; }
+  .sheet .exercise:has(.proof, .compare) + .exercise:has(.proof, .compare)::before { border-top: 0; }
 }
-.place { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 12px 14px; background: var(--sheet); border: 1px solid var(--edge); border-radius: 8px; scroll-margin-top: 72px; }
+.place { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 12px 14px; background: var(--sheet); border: 1px solid var(--edge); scroll-margin-top: 72px; }
 .place-head { display: flex; align-items: flex-start; gap: 8px; }
 .place-title { flex: 1; min-width: 0; margin: 0; font-size: 1.05rem; line-height: 1.4; padding-top: 6px; }
 .place-in { font-weight: 400; }
@@ -1102,7 +1102,7 @@ main:focus { outline: none; }
 .fact {
   display: flex; align-items: flex-start; gap: 10px; width: 100%; min-height: 44px; min-width: 0; padding: 9px 12px;
   font: inherit; text-align: left; color: var(--ink); background: var(--paper);
-  border: 1px solid var(--line); border-radius: 6px;
+  border: 1px solid var(--line);
 }
 button.fact { border-color: var(--edge); cursor: pointer; touch-action: manipulation; }
 .fact-name { flex: none; min-width: 2.2em; font-family: var(--font-mono); font-weight: 700; color: var(--accent); }
@@ -1121,7 +1121,7 @@ button.fact { border-color: var(--edge); cursor: pointer; touch-action: manipula
 .picker-more { align-self: flex-start; text-align: left; }
 .picker-group { display: flex; flex-direction: column; gap: 6px; }
 .picker-group h6 { margin: 0; font-size: 0.9rem; font-weight: 700; color: var(--muted); }
-.moves { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; }
+.moves { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--edge); overflow: hidden; }
 .moves li + li { border-top: 1px solid var(--line); }
 .move {
   display: flex; flex-direction: column; gap: 1px; width: 100%; min-height: 44px; padding: 6px 12px;
@@ -1149,7 +1149,7 @@ button.fact { border-color: var(--edge); cursor: pointer; touch-action: manipula
   .exam-item .move-submit { position: static; }
   .exam-item .move-field { scroll-margin-bottom: 150px; }
 }
-.move-form { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px; background: var(--paper); border: 2px solid var(--accent); border-radius: 8px; }
+.move-form { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px; background: var(--paper); border: 2px solid var(--accent); }
 .move-fields { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .move-fields:empty { display: none; }
 .move-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; scroll-margin-top: 76px; scroll-margin-bottom: calc(var(--covered, 0px) + 72px); }
@@ -1161,13 +1161,13 @@ button.fact { border-color: var(--edge); cursor: pointer; touch-action: manipula
 .fact-pick .code-long { min-width: 0; background: none; padding: 0; border: 0; }
 .fact-pick[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
 /* The button that makes the step stays in sight above the on-screen keyboard. */
-.move-submit { position: sticky; bottom: var(--covered, 0px); z-index: 2; margin: 0 -14px -14px; padding: 8px 14px; background: var(--paper); border-top: 1px solid var(--line); border-radius: 0 0 6px 6px; }
+.move-submit { position: sticky; bottom: var(--covered, 0px); z-index: 2; margin: 0 -14px -14px; padding: 8px 14px; background: var(--paper); border-top: 1px solid var(--line); }
 .move-field[data-active] .rule-select, .move-field[data-active] .term-field { border: 2px solid var(--accent); }
 .optional { font-weight: 400; color: var(--muted); }
 .part { font-size: 1rem; max-width: 100%; overflow-wrap: anywhere; text-align: left; }
 .counter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 
-.place-done { display: flex; flex-direction: column; gap: 8px; padding: 10px 14px; border-left: 3px solid var(--done); background: var(--note); border-radius: 0 6px 6px 0; overflow-wrap: anywhere; }
+.place-done { display: flex; flex-direction: column; gap: 8px; padding: 10px 14px; border-left: 3px solid var(--done); background: var(--note); overflow-wrap: anywhere; }
 .place-done .fact-from { display: block; }
 .place-wrong { border-left-color: var(--danger); }
 .place-problem strong { color: var(--danger); }
@@ -1181,7 +1181,7 @@ button.fact { border-color: var(--edge); cursor: pointer; touch-action: manipula
 .osteps, .ocases, .worked { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; min-width: 0; }
 .ocases { gap: 6px; }
 .ostep { display: flex; align-items: flex-start; min-width: 0; }
-.ostep-go { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 8px; min-height: 44px; padding: 9px 8px; font: inherit; font-size: 0.95rem; text-align: left; color: var(--ink); background: none; border: 0; border-radius: 6px; }
+.ostep-go { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 8px; min-height: 44px; padding: 9px 8px; font: inherit; font-size: 0.95rem; text-align: left; color: var(--ink); background: none; border: 0; }
 button.ostep-go { cursor: pointer; touch-action: manipulation; }
 .ostep-go[aria-current] { background: var(--note); box-shadow: inset 4px 0 0 var(--accent); font-weight: 700; }
 .ostep-mark { flex: none; width: 1.2em; text-align: center; font-weight: 700; color: var(--done); }
@@ -1190,8 +1190,8 @@ button.ostep-go { cursor: pointer; touch-action: manipulation; }
 .ostep-text { min-width: 0; overflow-wrap: anywhere; }
 .ostep-n { color: var(--muted); }
 .ostep-note { color: var(--warn); }
-.ocase { border: 1px solid var(--line); border-radius: 6px; min-width: 0; }
-.ocase-head { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; width: 100%; min-height: 44px; padding: 8px 12px; font: inherit; font-weight: 700; text-align: left; color: var(--ink); background: none; border: 0; border-radius: 6px; cursor: pointer; touch-action: manipulation; }
+.ocase { border: 1px solid var(--line); min-width: 0; }
+.ocase-head { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; width: 100%; min-height: 44px; padding: 8px 12px; font: inherit; font-weight: 700; text-align: left; color: var(--ink); background: none; border: 0; cursor: pointer; touch-action: manipulation; }
 .ocase-name { min-width: 0; overflow-wrap: anywhere; }
 .ocase-state { flex: none; font-weight: 400; font-size: 0.88rem; color: var(--muted); }
 .ocase[data-done] .ocase-state { color: var(--done); font-weight: 700; }
@@ -1199,7 +1199,7 @@ button.ostep-go { cursor: pointer; touch-action: manipulation; }
 .ocase-body { padding: 0 6px 6px 10px; }
 .proof-text { display: flex; flex-direction: column; gap: 10px; max-width: 68ch; min-width: 0; overflow-wrap: anywhere; }
 .worked { gap: 12px; }
-.proof .wstep { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; background: var(--sheet); border: 1px solid var(--line); border-radius: 8px; min-width: 0; scroll-margin: 16px; }
+.proof .wstep { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; background: var(--sheet); border: 1px solid var(--line); min-width: 0; scroll-margin: 16px; }
 /* What gets the focus stops below the bar and not under it. */
 .proof :is(button, select, textarea, summary, [tabindex="-1"]) { scroll-margin-top: 76px; scroll-margin-bottom: 72px; }
 .wstep-want { font-size: 0.95rem; overflow-wrap: anywhere; }
@@ -1240,7 +1240,7 @@ button.ostep-go { cursor: pointer; touch-action: manipulation; }
   .compare .answers > .answer.answer { display: flex; }
   .compare .answer { position: sticky; top: calc(var(--strip) + 8px); }
 }
-.theory-rules { padding: 0 14px; border: 1px solid var(--line); border-radius: 6px; font-size: 0.95rem; }
+.theory-rules { padding: 0 14px; border: 1px solid var(--line); font-size: 0.95rem; }
 .theory-rules ul { padding-bottom: 14px; }
 .written-note { font-size: 0.88rem; color: var(--muted); }
 .rubric { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; max-width: 70ch; }
@@ -1254,7 +1254,7 @@ button.ostep-go { cursor: pointer; touch-action: manipulation; }
 .rate-label:focus { outline: none; }
 
 /* ---- What may be left out, and the model of a written proof ---- */
-.section-optional, .exercise-extra { padding: 0 8px; border: 1px solid var(--edge); border-radius: 999px; font-size: 0.85rem; color: var(--muted); }
+.section-optional, .exercise-extra { padding: 0 8px; border: 1px solid var(--edge); font-size: 0.85rem; color: var(--muted); }
 .optional-on { display: flex; align-items: center; min-height: 44px; }
 .optional-note { max-width: 65ch; color: var(--muted); font-size: 0.95rem; }
 .written-model { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
