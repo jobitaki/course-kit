@@ -1,6 +1,6 @@
 /* The page's typefaces, shipped inside the page: the Latin subsets of Source Serif 4 (upright and
-   italic), the text face of a printed book, and of Atkinson Hyperlegible Mono (upright) for code,
-   as variable fonts. Vite inlines the files, so the page
+   italic) for text that is read, of its companion Source Sans 3 (upright) for headings, labels and
+   buttons, and of Atkinson Hyperlegible Mono (upright) for code, as variable fonts. Vite inlines the files, so the page
    asks the network for nothing and can never wait on a font server. `swap` shows text at once.
    The typefaces have no Greek and no arrows: λ μ Γ Σ → ⟶ ⊢ ∅ ↦ ⇒ ′ ✓ come from KaTeX's fonts, which
    are inlined too, through the fallbacks named in --font-body and --font-mono (see styles.css), so a
@@ -30,6 +30,13 @@
   font-display: swap;
   font-weight: 200 900;
   src: url("@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-italic.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Source Sans 3";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 900;
+  src: url("@fontsource-variable/source-sans-3/files/source-sans-3-latin-wght-normal.woff2") format("woff2");
 }
 @font-face {
   font-family: "Atkinson Hyperlegible Mono";
