@@ -1,7 +1,7 @@
 /* The page's typefaces, shipped inside the page, as variable fonts: the Latin subsets of Literata
    (upright and italic), a round and easy book face, for text that is read, and of one family for the
-   rest: Atkinson Hyperlegible Next (upright) for headings, labels and buttons, and Atkinson
-   Hyperlegible Mono (upright) for code. Vite inlines the files, so the page
+   rest: Red Hat Display (upright) for headings, labels and buttons, and Red Hat Mono (upright)
+   for code. Vite inlines the files, so the page
    asks the network for nothing and can never wait on a font server. `swap` shows text at once.
    The typefaces have no Greek and no arrows: λ μ Γ Σ → ⟶ ⊢ ∅ ↦ ⇒ ′ ✓ come from KaTeX's fonts, which
    are inlined too, through the fallbacks named in --font-body and --font-mono (see styles.css), so a
@@ -33,16 +33,16 @@
   src: url("@fontsource-variable/literata/files/literata-latin-wght-italic.woff2") format("woff2");
 }
 @font-face {
-  font-family: "Atkinson Hyperlegible Next";
+  font-family: "Red Hat Display";
   font-style: normal;
   font-display: swap;
-  font-weight: 200 800;
-  src: url("@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2") format("woff2");
+  font-weight: 300 900;
+  src: url("@fontsource-variable/red-hat-display/files/red-hat-display-latin-wght-normal.woff2") format("woff2");
 }
 @font-face {
-  font-family: "Atkinson Hyperlegible Mono";
+  font-family: "Red Hat Mono";
   font-style: normal;
   font-display: swap;
-  font-weight: 200 800;
-  src: url("@fontsource-variable/atkinson-hyperlegible-mono/files/atkinson-hyperlegible-mono-latin-wght-normal.woff2") format("woff2");
+  font-weight: 300 700;
+  src: url("@fontsource-variable/red-hat-mono/files/red-hat-mono-latin-wght-normal.woff2") format("woff2");
 }

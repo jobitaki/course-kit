@@ -7,8 +7,8 @@
   --font-body: "Literata", "Tutor Symbols", KaTeX_Math, KaTeX_Typewriter, KaTeX_AMS, Georgia, "Times New Roman", serif;
   /* Two families, as a textbook has: a serif for whatever is read at length, and a sans serif for headings, labels and buttons, with
      its own monospace for code. */
-  --font-display: "Atkinson Hyperlegible Next", "Tutor Symbols", KaTeX_Math, KaTeX_Typewriter, KaTeX_AMS, system-ui, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: "Atkinson Hyperlegible Mono", KaTeX_Typewriter, "Tutor Symbols", KaTeX_Math, KaTeX_AMS, ui-monospace, Menlo, Consolas, monospace;
+  --font-display: "Red Hat Display", "Tutor Symbols", KaTeX_Math, KaTeX_Typewriter, KaTeX_AMS, system-ui, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Red Hat Mono", KaTeX_Typewriter, "Tutor Symbols", KaTeX_Math, KaTeX_AMS, ui-monospace, Menlo, Consolas, monospace;
   /* The surface of paper: an uneven sheet with a light across it from one corner, so that its fibres throw the faintest shadows. Only
      the shadows are drawn, in a middle grey that is nearly clear: they darken a light theme a little and lighten a dark one. The browser
      draws it from a few numbers, as a tile that repeats without a seam. It lies under the text, on the page and on its cards. */
@@ -190,9 +190,9 @@ body {
 }
 h1, h2, h3 { text-wrap: balance; margin: 0; line-height: 1.2; }
 h1, h2, h3, h4, h5, h6 { font-family: var(--font-display); }
-h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.01em; }
-h2 { font-size: 1.3rem; font-weight: 700; }
-h3 { font-size: 1rem; font-weight: 700; }
+h1 { font-size: 2rem; font-weight: 800; letter-spacing: -0.015em; }
+h2 { font-size: 1.3rem; font-weight: 800; }
+h3 { font-size: 1rem; font-weight: 800; }
 h1:focus { outline: none; }
 p { margin: 0; }
 a { color: var(--accent); text-underline-offset: 3px; }
@@ -223,7 +223,7 @@ main { min-width: 0; position: relative; }
   display: inline-flex; align-items: center; min-height: 44px;
   color: var(--ink); text-decoration: none; touch-action: manipulation;
 }
-.brand { font-weight: 700; font-size: 1.1rem; }
+.brand { font-weight: 800; font-size: 1.1rem; }
 .topnav { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-left: auto; }
 .topnav a { color: var(--muted); font-weight: 600; }
 .topnav a:hover, .brand:hover { color: var(--accent); }
