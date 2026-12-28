@@ -13,7 +13,7 @@ You write the lessons as data and say what your course is called; the kit is eve
 - **Ask the professor**: the student selects a sentence or taps a "?", and Claude answers beside the text, told about the passage, the
   state of the exercise and the checker's verdict, and told not to give answers away. Answers stay as margin notes. **Office hours** collect
   them and take free questions.
-- Six **color themes**, a focus **timer**, a pinned progress strip, a **contents** panel, saved work on every device. Made for tablet,
+- Seven **color themes**, a focus **timer**, a pinned progress strip, a **contents** panel, saved work on every device. Made for tablet,
   phone and desktop, for touch and for screen readers.
 - Optional **plug-ins**: building and writing proofs that are checked move by move (`logic`), and derivations, evaluation steps and types in
   small formal languages (`calculi`). A course that does not register one does not ship it.
@@ -50,7 +50,7 @@ The third line takes the newest commit of the kit and writes that commit into `p
     <script>
       try {
         var kept = JSON.parse(localStorage.getItem("bread-look"));
-        if (kept && /^(paper|night|parchment|forest|dusk)$/.test(kept.look)) document.documentElement.setAttribute("data-look", kept.look);
+        if (kept && /^(paper|night|parchment|forest|sky|dusk)$/.test(kept.look)) document.documentElement.setAttribute("data-look", kept.look);
       } catch (e) {}
     </script>
     <title>Bread, step by step</title>
