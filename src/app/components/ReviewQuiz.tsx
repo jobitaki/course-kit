@@ -3,7 +3,7 @@
 import { useRef } from "react";
 import { flushSync } from "react-dom";
 import { RATINGS } from "../progress";
-import type { QuizGiven, QuizItem } from "../quiz";
+import { MAX_WRITTEN, type QuizGiven, type QuizItem } from "../quiz";
 import { RATING_LABEL } from "../retrieval";
 import type { CardResult } from "../review";
 import { Prose } from "./Prose";
@@ -15,6 +15,8 @@ export function ReviewQuiz({
   given,
   onGiven,
   onResult,
+  onSkip,
+  onDoubt,
   announce,
 }: {
   item: QuizItem;
@@ -23,6 +25,9 @@ export function ReviewQuiz({
   given: QuizGiven;
   onGiven: (next: QuizGiven) => void;
   onResult: (r: CardResult) => void;
+  /** Go on without an answer. */
+  onSkip: () => void;
+  onDoubt: () => void;
   announce: (text: string) => void;
 }) {
   const answer = useRef<HTMLDivElement | null>(null);
@@ -68,18 +73,18 @@ export function ReviewQuiz({
             </div>
           )}
           {decided && (
-            <p className={`verdict ${given.result === "right" ? "verdict-ok" : "verdict-bad"}`}>
-              <strong className="verdict-word">{given.result === "right" ? "Right." : "Not this one."}</strong>{" "}
-              {given.result === "wrong" && (
+            <p className={`verdict ${given.result === "right" ? "verdict-ok" : given.result === "wrong" ? "verdict-bad" : "verdict-pending"}`}>
+              {given.result !== "skipped" && <strong className="verdict-word">{given.result === "right" ? "Right." : "Not this one."}</strong>}{" "}
+              {given.result !== "right" && (
                 <>
-                  The right answer is “<Prose text={item.options[item.answer]!} />”.{" "}
+                  {given.result === "wrong" ? "The right answer is" : "The quiz takes this as right:"} “<Prose text={item.options[item.answer]!} />”.{" "}
                 </>
               )}
               <Prose text={item.why} />
             </p>
           )}
         </>
-      ) : !given.shown ? (
+      ) : !given.shown && !decided ? (
         <form
           className="question-form"
           onSubmit={(e) => {
@@ -91,7 +96,7 @@ export function ReviewQuiz({
           }}
         >
           <label htmlFor="review-quiz-box">Your answer, in a sentence or two</label>
-          <textarea id="review-quiz-box" rows={3} value={mine} onChange={(e) => onGiven({ ...given, text: e.target.value })} />
+          <textarea id="review-quiz-box" rows={3} value={mine} maxLength={MAX_WRITTEN} onChange={(e) => onGiven({ ...given, text: e.target.value })} />
           <div className="ask-row">
             <span className="ask-hint">{mine.trim() ? "" : "Write your own answer first. Then you can see a model answer."}</span>
             <button type="submit" className="btn btn-primary" disabled={!mine.trim()}>
@@ -102,10 +107,12 @@ export function ReviewQuiz({
       ) : (
         <>
           <div className="answers">
-            <div className="answer">
-              <h3>Your answer</h3>
-              <p className="answer-text">{mine.trim()}</p>
-            </div>
+            {mine.trim() && (
+              <div className="answer">
+                <h3>Your answer</h3>
+                <p className="answer-text">{mine.trim()}</p>
+              </div>
+            )}
             <div className="answer answer-model" tabIndex={-1} ref={answer}>
               <h3>A model answer</h3>
               <p className="answer-text">
@@ -124,6 +131,16 @@ export function ReviewQuiz({
             </div>
           )}
         </>
+      )}
+      {!decided && (
+        <div className="exercise-actions quiz-aside">
+          <button type="button" className="btn btn-quiet" data-skip="" onClick={onSkip}>
+            Skip
+          </button>
+          <button type="button" className="btn btn-quiet" data-doubt="" onClick={onDoubt}>
+            This question seems wrong
+          </button>
+        </div>
       )}
     </>
   );

@@ -28,6 +28,13 @@ export { MAX_ANSWER_LENGTH, ProgressStore, type UnitProgress, allMisses, attempt
 export { adjacentSame, hashSeed, interleave, mixed, rng, shuffled } from "../src/app/random";
 export { FRESH, LONG_ANSWER, answerParts, designContext, isComplete, questionContext, questionExercise, questionMode, summarize, summaryLabel } from "../src/app/retrieval";
 export { CARD_SPEC, type Card, type CardResult, INTERVALS, LAST_BOX, MAX_HISTORY, SESSION_CAP, type SessionAt, addedAtOf, answerCard, buildSession, dueCards, dueNow, effectiveCards, effectiveDue, intervalOf, isDue, itemCardId, mergeCard, missCardId, newCard, parseCard, readdCard, removeCard, sameCard, serializeCard, sessionFromHot, sessionToHot, sourceOfMiss, sourceOfThread, threadCardId } from "../src/app/review";
+export { A_FEW, aFewMore, ENOUGH_TIMES, heavyADay, HEAVY_POINTS, lastDayBefore, type Limit, limitChoices, LIMITS, minutesFor, reviewedOn, type ReviewRules, rulesOf, type Share, todaysShare } from "../src/app/share";
+export { advise, type Advice, type AdviceInput, isWelcome, longOverdue } from "../src/app/advice";
+export { lastStudied, nextLesson, studyMoments } from "../src/app/studied";
+export { addTime, askFor, chooseLimit, emptyLog, laterLimit, LIMIT_DOC_ID, LIMIT_SPEC, LOG_DOC_ID, LOG_SPEC, logOn, meetAgain, mergeLog, parseLimit, parseLog, type ReviewLog } from "../src/app/reviewLog";
+export { parseQuiz, placeFromHot, placeToHot, quizOutcome, quizSource } from "../src/app/quiz";
+export { cardKind, dueExercise, fixedMinutes, isHeavy } from "../src/app/useReview";
+export { onlyStage, quizzable, reviewStage } from "../src/course/kinds";
 export { examHref, homeHref, isValidHashName, lessonHref, parseHash, practiceHref, toolkitHref, viewNames } from "../src/app/routing";
 export { type StoreStates, statusLines } from "../src/app/statusLines";
 export { NO_STRIP_CHOICE, STRIP_DOC_ID, STRIP_HEIGHT, STRIP_SPEC, type StripChoice, applyStrip, chooseStrip, keepStripCopy, laterStrip, parseStrip, readStripCopy, stripKey } from "../src/app/strip";

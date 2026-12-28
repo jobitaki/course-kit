@@ -29,6 +29,8 @@ export interface StoreStates {
   workLoadFailed?: boolean;
   /** A write of the chosen color theme failed. */
   lookSaveFailed?: boolean;
+  /** A write of how many cards a day were chosen failed. */
+  limitSaveFailed?: boolean;
   /** A write of whether the progress bar stays at the top failed. */
   stripSaveFailed?: boolean;
 }
@@ -71,6 +73,7 @@ export function statusLines(s: StoreStates, retry: () => void): StatusLine[] {
     lines.push({ text: "Text you typed earlier and did not send could not be loaded. What you type now stays on this page only, until it is.", retry });
   else if (s.workSaveFailed) lines.push({ text: "What you are typing could not be saved just now. It stays on this page, and would be lost if the page were closed.", retry });
   if (s.lookSaveFailed) lines.push({ text: "Your choice of a color theme could not be saved.", retry });
+  if (s.limitSaveFailed) lines.push({ text: "Your choice of how many cards a day could not be saved.", retry });
   if (s.stripSaveFailed) lines.push({ text: "Your choice for the progress bar could not be saved.", retry });
   return lines;
 }

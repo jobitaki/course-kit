@@ -13,6 +13,8 @@ import type { UnitProgress } from "./progress";
 
 /** The `passageId` of a thread that is not tied to a passage. */
 export const OFFICE_HOURS_ID = "office-hours";
+/** The question box of office hours, among the drafts. */
+export const OFFICE_DRAFT = `ask:${OFFICE_HOURS_ID}`;
 /** The `unit` of a free thread that the student filed under no unit. */
 export const GENERAL_UNIT = -1;
 

@@ -69,6 +69,20 @@ export interface ProfessorWords {
   project?: string;
 }
 
+/** All of it can be left out. */
+export interface ReviewOptions {
+  /** Points a day until the student chooses for themselves: a card is one, a heavy one two. `null`: no limit. 10 when left out. */
+  dailyLimit?: number | null;
+  /** Minutes a card takes, by kind of exercise, and for "question", "thread" and "quiz" (one quiz question). Used until the student's own times are known. */
+  minutes?: Readonly<Record<string, number>>;
+  /** From this many days away on, review is recommended before the next lesson. 7 when left out. */
+  awayDays?: number;
+  /** From this many days away on, the student is welcomed back with a small share of cards. 14 when left out. */
+  welcomeDays?: number;
+  /** The points of that share. 5 when left out. */
+  welcomeLimit?: number;
+}
+
 export interface CourseDefinition {
   /** The name at the top of every page. */
   title: string;
@@ -91,6 +105,8 @@ export interface CourseDefinition {
   professor: ProfessorWords;
   /** Left out: there is no Toolkit page, and nothing leads to one. */
   toolkit?: ToolkitWords;
+  /** How review goes, where the course wants it otherwise than the kit does (app/share.ts). */
+  review?: ReviewOptions;
   features?: {
     /** The student's own design (`openDesign` exercises) goes along with free questions in office hours. */
     worksheet?: boolean;

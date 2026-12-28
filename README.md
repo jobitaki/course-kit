@@ -5,9 +5,11 @@ You write the lessons as data and say what your course is called; the kit is eve
 
 - **Lessons** of short parts, each with recall questions to answer from memory, and a course map with progress.
 - **Exercises** with a checker behind them, three hints each, and a practice page for each chapter.
-- **Spaced review** of whatever the student missed (boxes of 1, 3, 7 and 16 days), as a **short quiz**: Claude writes up to five new
-  questions from the cards that are due, multiple choice or a sentence of writing, and each answer counts for its card. The cards
-  themselves can still be gone through one by one. And a ten-question **exam** for each unit.
+- **Spaced review** of whatever the student missed (boxes of 1, 3, 7 and 16 days), with a **share for each day** and an end to it. As a
+  **short quiz**: Claude writes up to five new questions from the day's cards, multiple choice or a sentence of writing. Or card by card,
+  with the real exercises and their checker. And a ten-question **exam** for each unit.
+- **What to do now**, for a student who comes back at no fixed times: the course map recommends to review first or to study next, with the
+  reason, and welcomes back who has been away for long with a small share.
 - **Ask the professor**: the student selects a sentence or taps a "?", and Claude answers beside the text, told about the passage, the
   state of the exercise and the checker's verdict, and told not to give answers away. Answers stay as margin notes. **Office hours** collect
   them and take free questions.
@@ -215,6 +217,29 @@ file of its own and collect them in `units`.
 - `examOnly` holds questions that only an exam asks. A unit has an exam once it can fill ten questions.
 - `tracks` split the map into parts; `toolkit` adds a page that collects the `tool` cards of all lessons.
 
+### Review
+
+Nothing has to be said about review. What a course may set, all of it optional, with the defaults:
+
+```ts
+review: {
+  dailyLimit: 10,    // points a day, until the student chooses: a card is one, a heavy one two; null for no limit
+  minutes: {},       // minutes a card takes, by kind of exercise, and for "question", "thread" and "quiz" (one question)
+  awayDays: 7,       // away this long: review is recommended before the next lesson
+  welcomeDays: 14,   // away this long: "Welcome back", with a small share
+  welcomeLimit: 5,   // and how small it is
+}
+```
+
+- **The day's share** is the cards that are due for longest, up to the limit, with one heavy card at most for every five points. It only
+  selects: no card and no date changes with it, and the rest comes up on later days. [`src/app/share.ts`](src/app/share.ts) has the rules.
+- **The recommendation** is worked out from saved data alone, in [`src/app/advice.ts`](src/app/advice.ts): review first when at least half the
+  limit is left for today, when a card is overdue by more than twice its interval, or after `awayDays`; the lesson first when no more than
+  a quarter is left; either in between.
+- **Minutes** go by the student's own times once a kind has been timed three times.
+- **A right answer in a quiz** moves its card up a box. A wrong one costs nothing, since Claude wrote the question: the card stays due, and is
+  met again as itself. A question can be skipped or said to be wrong, which leaves the card as it was.
+
 ### Kinds of exercise
 
 The kit has one kind of its own, `explain` (write an answer, compare, rate yourself). Every other is a plug-in, and a course can bring its
@@ -237,7 +262,10 @@ own. [`fixture/pick.tsx`](fixture/pick.tsx), "pick one of several answers", is a
 2. Write the checker: a pure function from an answer to `{ ok, message, pending? }`.
 3. Write the component. `useWork` keeps the work, the tries, the hints and the misses. `useAskSource` tells the professor about the exercise:
    its state, the verdict, and the model answer once it is finished.
-4. Say how an exam asks it (`exam`), or leave that out, and none does.
+4. Say how an exam asks it (`exam`), or leave that out, and none does. A review quiz asks about what an exam can ask, in the same words. Say
+   `quiz: false` where the answer is built and only the checker can judge it: such a card is always reviewed as itself. `heavy: true` is for a
+   kind that takes long (a day of review has few of them), and `minutes` says how long one takes. A kind that comes in stages (`family`) is
+   given the one stage that is due when a card shows it: its component gets an exercise with a single stage, and `env.once`.
 5. Put it into a plug-in, `{ id: "pick", kinds: [defineKind({ … })] }`, and that into the course's `plugins`.
 
 The rest follows: practice pages, review cards, exams, office hours, saved work. A plug-in may also bring kinds of blocks (`blocks`, declared in
@@ -339,8 +367,8 @@ tags. Publishing the updated page stays a separate step, by hand.
 - **English only.** "Unit", "Chapter", "Exam", "Toolkit" and "Office hours" are the kit's words. `Chapter.label` renames a chapter.
 - **Exams have ten questions**, three of them from earlier units where there are any. **Every exercise has three hints.**
 - **A review quiz is written by Claude and checked by no one.** Its questions rest on the card's own answer and its lesson, and a
-  multiple-choice answer is judged by what Claude marked as right, so a question can be poorly put or, rarely, wrong. A card whose answer
-  is not in words (an exercise that only its checker can judge and that no exam asks) is never quizzed.
+  multiple-choice answer is judged by what Claude marked as right, so a question can be poorly put or, rarely, wrong. That is why a wrong answer costs
+  nothing and each question can be reported. A card whose answer is built and checked (`quiz: false`) is never quizzed.
 - **`calculi` follows one textbook**: its rules carry section and figure numbers of that book ("§3.5"), which lessons and the professor show.
   A course on another book cannot change them yet.
 - **The engine of `logic` ships theories** about arithmetic expressions and the lambda calculus beside those on logic, numbers and sets.

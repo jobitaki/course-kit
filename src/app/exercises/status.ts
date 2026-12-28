@@ -1,19 +1,14 @@
 // How far the student is with each exercise, summed up for the marks on the
 // practice page and the course map. Pure functions, no React.
 import type { Chapter, Exercise, Section } from "../../course/types";
-import { isFamily, isSelfRated, type Family } from "../../course/kinds";
+import { isFamily, isSelfRated, neededStages } from "../../course/kinds";
 import { moved as movedData, movedInto, movedQuestionsInto, stageNow, type Splits } from "../../course/moved";
 import { mergeAttempts } from "../attempts";
 import { attemptsOf, sectionProgress, stageOf, type SectionProgress, type UnitProgress } from "../progress";
 
 export type ExerciseStatus = "none" | "attempted" | "done";
 
-/** How many stages of a family have to be finished: all but the extra ones at its end. */
-export function neededStages(ex: Family): number {
-  let n = ex.stages.length;
-  while (n > 1 && (ex.stages[n - 1] as { extra?: true }).extra) n -= 1;
-  return n;
-}
+export { neededStages };
 
 /**
  * A section's saved progress as its page and the course map see it. A lesson

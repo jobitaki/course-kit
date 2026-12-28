@@ -10,6 +10,7 @@ import type { ExerciseOf } from "../course/types";
 import { CounterFields, COUNTER_PROMPT } from "./components/CounterExercise";
 import { ClaimView, ProofBuilder } from "./components/ProofBuilder";
 import { COULD_IT_BE_TRUE, counterModel, counterSetup, counterText, FRESH_COUNTER, gradeCounter, parseCounter } from "./counter";
+import { forOneQuestion } from "./prompts";
 import { reportOf, setupFor, setupOf, stageStart, type Setup } from "./setup";
 import { fitsStart, movesOf, parseTree, type PNode } from "./tree";
 import { placeName, show } from "./words";
@@ -50,21 +51,6 @@ function proofNow(ex: ExerciseOf<"proof">, text: string, savedAt: number): strin
   } catch {
     return text;
   }
-}
-
-const TO_DO: Record<string, string> = { proves: "Prove", shows: "Show", closes: "Close", builds: "Build" };
-/** The prompt of a family of stages, for the one question that an exam makes of it: no word about stages, nor that a result which is given comes from "the last exercise", which in an exam is another one. The words of a pipeline that are called `stage` are code and stay. */
-export function forOneQuestion(prompt: string): string {
-  return prompt
-    .replace(/ ?On the first stage [^.]*\./g, "")
-    .replace(/On the last stage you can/g, "You can")
-    .replace(/Each stage (proves|shows|closes|builds)/g, (_, verb: string) => TO_DO[verb]!)
-    .replace(/every stage proves it/g, "you prove it here")
-    .replace(/\bThe result of the last (exercise|lesson)/g, "An earlier result")
-    .replace(/\bthe result of the last (exercise|lesson)/g, "an earlier result")
-    .replace(/,? (of|from) the last (exercise|lesson)\b/g, "")
-    .replace(/, the last exercise,/g, ",")
-    .trim();
 }
 
 /**

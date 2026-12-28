@@ -7,7 +7,7 @@ import { perCourse } from "../../course/current";
 import type { Thread } from "../../professor/threads";
 import { arriveAtThread } from "../arrive";
 import { clearDraftIfUnchanged, draftKeys, drafts, useDraft } from "../drafts";
-import { buildLog, fileableUnits, freeThreads, GENERAL_UNIT, OFFICE_HOURS_ID, progressSummary, searchTerms, threadMatches, unitTitle, worksheetOf } from "../officeHours";
+import { buildLog, fileableUnits, freeThreads, GENERAL_UNIT, OFFICE_DRAFT, OFFICE_HOURS_ID, progressSummary, searchTerms, threadMatches, unitTitle, worksheetOf } from "../officeHours";
 import { Conversation, splitOpen } from "../conversation";
 import { lessonHref } from "../routing";
 import { underStrip } from "../strip";
@@ -18,7 +18,6 @@ import type { Threads } from "../useThreads";
 import { AskButton, askHint } from "./AskControls";
 import { LiveTurn, ThreadNote, type NoteCard } from "./ThreadNote";
 
-const FREE_DRAFT = `ask:${OFFICE_HOURS_ID}`;
 const PLACE = { sectionId: OFFICE_HOURS_ID, blockId: "", from: "form" } as const;
 /** One for the page: an answer may arrive after the student has left this view and come back. Made when the view is first drawn, since what it is kept under is the course's. */
 const conversationOf = perCourse(() => new Conversation());
@@ -27,7 +26,7 @@ let showing = false;
 
 export function OfficeHoursView({ professor, threads, progress, cardOf, announce }: { professor: Professor; threads: Threads; progress: Progress; cardOf: (t: Thread) => NoteCard; announce: (text: string) => void }) {
   const conversation = conversationOf();
-  const [draft, setDraft] = useDraft(FREE_DRAFT);
+  const [draft, setDraft] = useDraft(OFFICE_DRAFT);
   const [unit, setUnit] = useState<number>(GENERAL_UNIT);
   // Kept with the drafts, so the search is still there after a republish of the page (it is not written to storage).
   const [query, setQuery] = useDraft(draftKeys.officeSearch);
@@ -85,7 +84,7 @@ export function OfficeHoursView({ professor, threads, progress, cardOf, announce
     talkHead.current?.focus({ preventScroll: true });
     makeRoom(talkHead.current);
     const ok = await sent;
-    if (ok) clearDraftIfUnchanged(FREE_DRAFT, question);
+    if (ok) clearDraftIfUnchanged(OFFICE_DRAFT, question);
     if (mounted.current && document.activeElement === document.body) box.current?.focus({ preventScroll: true });
   };
   const file = () => {

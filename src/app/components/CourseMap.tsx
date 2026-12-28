@@ -3,11 +3,14 @@ import { perCourse, useCourse } from "../../course/current";
 import { allSections, chapterInText, chapterLabel, sectionsOfTrack, type Located } from "../../course/lookup";
 import type { Chapter, Unit } from "../../course/types";
 import { lessonsText, unitCount } from "../courseProgress";
+import { firstOpen } from "../studied";
 import { isComplete, summarize, summaryLabel } from "../retrieval";
 import { practiceLabel, practiceOfChapter, practiceOfSection } from "../exercises/status";
 import { examPool, examPoolOf } from "../../course/pool";
 import { examLabel, examReady } from "../exams";
 import { examHref, lessonHref, officeHoursHref, practiceHref, reviewHref, toolkitHref } from "../routing";
+import type { ReviewToday } from "../useReview";
+import { AdvicePanel } from "./AdvicePanel";
 import type { Exams } from "../useExams";
 import type { Progress } from "../useProgress";
 
@@ -81,33 +84,48 @@ function ChapterList({ unit, chapter, progress }: { unit: Unit; chapter: Chapter
 }
 
 /** The home view: every unit, chapter and section, with the student's progress. */
-export function CourseMap({ progress, exams, due, cardsFailed, cardCount, unknown }: { progress: Progress; exams: Exams; due: number | null; cardsFailed: boolean; cardCount: number; unknown?: string }) {
+export function CourseMap({ progress, exams, due, review, cardsFailed, cardCount, unknown }: { progress: Progress; exams: Exams; due: number | null; review: ReviewToday; cardsFailed: boolean; cardCount: number; unknown?: string }) {
   const { units, words, tracks = {}, toolkit } = useCourse();
-  /** Where to go on in these lessons, and whether any of them has been begun. An optional lesson is there for who looks for it: going on never leads to one. */
+  /** Where to go on in these lessons, and whether any of them has been begun. */
   const wayOn = (of: readonly Located[]) => ({
     started: of.some((l) => summarize(l.section, progress.units[l.unit.id]).state !== "not-started"),
-    next: of.find((l) => !l.section.optional && !isComplete(summarize(l.section, progress.units[l.unit.id]))),
+    next: firstOpen(of, progress.units),
   });
   const { started, next: nextUp } = wayOn(allSections());
   // A part of the course that needs nothing from what comes before it has a way in of its own.
   const ways = Object.entries(tracks).flatMap(([id, { wayIn }]) => (wayIn ? [{ id, wayIn, ...wayOn(sectionsOfTrack(id)) }] : []));
+  // The lesson that the recommendation names is not offered a second time below it. Until the cards are known there is no recommendation, only the way on.
+  const { next: toStudy, advice } = review;
+  const advised = due !== null && (advice.first === "lesson" || advice.second === "lesson") ? toStudy : null;
+  const now = due !== null && (
+    <AdvicePanel
+      advice={advice}
+      cards={review.cards.length}
+      minutes={review.minutes(review.cards)}
+      lesson={advised && { id: advised.section.id, words: started ? "Continue" : "Start", className: advised === nextUp ? "map-continue" : "map-continue-track" }}
+    />
+  );
   return (
     <div className="map">
       <header className="map-head">
         <h1 tabIndex={-1}>Course map</h1>
         {unknown !== undefined && <p className="notice">There is no page at that address. Here is the course map instead.</p>}
+        {/* Who has begun is here for what to do now, and needs no introduction to the course above it. */}
+        {started && now}
         <p className="lede">
           {words.lede}
         </p>
-        {nextUp && (
-          <a className="btn btn-primary map-continue" href={lessonHref(nextUp.section.slug)}>
+        {!started && now}
+        {nextUp && nextUp !== advised && (
+          <a className={`btn ${advised ? "" : "btn-primary "}map-continue`} href={lessonHref(nextUp.section.slug)}>
             {started ? "Continue" : "Start"}: {nextUp.section.title}
           </a>
         )}
         {ways.map(
           (w) =>
             w.next &&
-            w.next !== nextUp && (
+            w.next !== nextUp &&
+            w.next !== advised && (
               <a key={w.id} className="btn map-continue-track" href={lessonHref(w.next.section.slug)}>
                 {w.started ? "Continue" : "Start"} {w.wayIn}: {w.next.section.title}
               </a>
@@ -130,7 +148,7 @@ export function CourseMap({ progress, exams, due, cardsFailed, cardCount, unknow
               <span className="section-title">Review</span>
               <span className="section-meta">
                 <span className={`section-state${due !== null && due > 0 ? " map-due" : ""}`}>
-                  {due === null ? (cardsFailed ? "Your review cards could not be loaded" : "Looking for your review cards…") : due > 0 ? `${due} ${due === 1 ? "card" : "cards"} due today` : cardCount > 0 ? `Nothing due today. ${cardCount} ${cardCount === 1 ? "card" : "cards"} in all` : "No cards yet. What you miss comes back here"}
+                  {due === null ? (cardsFailed ? "Your review cards could not be loaded" : "Looking for your review cards…") : due > 0 ? `${due} ${due === 1 ? "card" : "cards"} for today` : review.done > 0 ? "Done for today" : cardCount > 0 ? `Nothing due today. ${cardCount} ${cardCount === 1 ? "card" : "cards"} in all` : "No cards yet. What you miss comes back here"}
                 </span>
               </span>
             </a>

@@ -49,7 +49,8 @@ export function DerivationExercise({ ex, env }: { ex: Family; env: ExerciseEnv }
       <p className="exercise-prompt" data-select>
         <Prose text={ex.prompt} />
       </p>
-      <div className="stages" role="group" aria-label="Stages of this exercise" ref={strip}>
+      {/* A review card asks for one stage and says nothing of the others. */}
+      {!(env.once && count === 1) && <div className="stages" role="group" aria-label="Stages of this exercise" ref={strip}>
         {ex.stages.map((s, i) => {
           const label = stageLabel(solutions[i] ?? sol, s.blanks);
           const state = i < reached ? ", finished" : i > reached ? ", opens when the stage before it is finished" : "";
@@ -68,17 +69,23 @@ export function DerivationExercise({ ex, env }: { ex: Family; env: ExerciseEnv }
             </button>
           );
         })}
-      </div>
+      </div>}
       {reached < count - 1 && (
         <p className="stage-locked">
           Finish stage {reached + 1} first: stage {reached + 2} opens when it is done.
         </p>
       )}
       <p className="stage-label">
-        <strong>
-          Stage {at + 1} of {count}:
-        </strong>{" "}
-        {stageLabel(sol, stage.blanks)}.{reached >= count && " You have finished every stage of this exercise."}
+        {env.once && count === 1 ? (
+          `${cap(stageLabel(sol, stage.blanks))}.`
+        ) : (
+          <>
+            <strong>
+              Stage {at + 1} of {count}:
+            </strong>{" "}
+            {stageLabel(sol, stage.blanks)}.{reached >= count && " You have finished every stage of this exercise."}
+          </>
+        )}
       </p>
       {stage.blanks === 0 ? (
         <WorkedStage key={at} ex={ex} env={env} j={j} at={at} stage={stage} sol={sol} read={reached > at} onRead={finish} onNext={at + 1 < count ? () => go(at + 1) : undefined} />
@@ -216,7 +223,7 @@ function EditStage({ ex, env, j, at, stage, sol, finishedBefore, onRight, onNext
     flushSync(() => w.judge(tree, treeOutcome(verdict), { stage: at }));
     if (verdict.ok) {
       onRight();
-      env.announce(`Correct. The checker accepts every line of your derivation.${onNext ? "" : " You have finished every stage of this exercise."}`);
+      env.announce(`Correct. The checker accepts every line of your derivation.${onNext || env.once ? "" : " You have finished every stage of this exercise."}`);
       box.current?.querySelector<HTMLElement>("[data-after-check]")?.focus({ preventScroll: true });
       return;
     }
@@ -295,17 +302,17 @@ function EditStage({ ex, env, j, at, stage, sol, finishedBefore, onRight, onNext
               setAgain(true);
               w.reset();
             });
-            env.announce("This stage is as it was at the start.");
+            env.announce(`${env.once ? "The derivation" : "This stage"} is as it was at the start.`);
           }}
         >
-          Start this stage again
+          {env.once ? "Start again" : "Start this stage again"}
         </button>
         <HintButton shown={w.run.hints} onMore={() => w.hint(at)} />
       </div>
       {right && (
         <p className="verdict verdict-ok" data-verdict="ok" tabIndex={-1} data-after-check={onNext ? undefined : ""}>
           <strong className="verdict-word">Correct.</strong> The checker accepts every line of your derivation.{" "}
-          {onNext ? "" : "That was the last stage: you built the whole derivation from the bottom line alone."}
+          {onNext || env.once ? "" : "That was the last stage: you built the whole derivation from the bottom line alone."}
         </p>
       )}
       {right && onNext && (

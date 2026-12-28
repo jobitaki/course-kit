@@ -9,6 +9,7 @@ import { draftKeys } from "../../app/drafts";
 import { nodeBlockId, parseNodeKey } from "../../app/exercises/anchors";
 import { proofContext, stepQuote } from "../context";
 import { hintPlace, hintsAt } from "../hints";
+import { forOneCard } from "../prompts";
 import { blankCount, firstMoves, reportOf, setupOf, solutionMoves, stageLabel, stageStart, type ProofFamily, type Setup } from "../setup";
 import { samePath, type Path } from "../tree";
 import { argsInShort, cap, moveSummary, moveTitle, showing, placeName, show, stepAt } from "../words";
@@ -50,8 +51,9 @@ export function ProofExercise({ ex, env }: { ex: ProofFamily; env: ExerciseEnv }
   return (
     <div className="exercise-body">
       <p className="exercise-prompt" data-select>
-        <Prose text={ex.prompt} />
+        <Prose text={env.once ? forOneCard(ex.prompt, !!stage.claim) : ex.prompt} />
       </p>
+      {env.once && count === 1 && stage.blanks !== "all" && <p className="stage-label">{cap(label(0))}.</p>}
       {count > 1 && (
         <>
           <div className="stages" role="group" aria-label="Stages of this exercise" ref={strip}>
@@ -266,7 +268,7 @@ function EditProof({ ex, env, setup, at, finishedBefore, onRight, onNext }: Stag
       setAgain(true);
       w.reset();
     });
-    env.announce("This stage is as it was at the start.");
+    env.announce(`${env.once ? "The proof" : "This stage"} is as it was at the start.`);
     const head = box.current?.querySelector<HTMLElement>("[data-place]");
     head?.focus({ preventScroll: true });
     keepVisible(head, 72);
@@ -335,7 +337,7 @@ function EditProof({ ex, env, setup, at, finishedBefore, onRight, onNext }: Stag
       {!untouched && (
         <div className="exercise-actions">
           <button type="button" className="btn btn-quiet" onClick={restart}>
-            Start this stage again
+            {env.once ? "Start again" : "Start this stage again"}
           </button>
         </div>
       )}

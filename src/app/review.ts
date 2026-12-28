@@ -37,8 +37,10 @@ export const intervalOf = (box: number): number => INTERVALS[Math.max(1, Math.mi
 
 export type CardResult = "right" | "wrong";
 export const MAX_HISTORY = 20;
-/** At most this many cards in one sitting. */
-export const SESSION_CAP = 20;
+/** At most this many cards in one sitting: its end is always in sight. */
+export const SESSION_CAP = 10;
+/** And at most this many heavy ones among them. */
+export const HEAVY_A_SITTING = 2;
 
 export interface CardSource {
   kind: "exercise" | "question" | "thread";
@@ -341,12 +343,28 @@ export interface Session {
  * the section whose card has waited longest going first. The choice is the
  * same all day for the same cards; `round` counts the sittings of a day and
  * changes the order they come in.
+ *
+ * With `heavy` (which cards ask for much) a sitting has two of those at most,
+ * and the light ones stand between them; `first` are the ids to begin with.
  */
-export function buildSession(cards: readonly Card[], today: Day, round = 0, cap = SESSION_CAP): Session {
+export function buildSession(cards: readonly Card[], today: Day, round = 0, cap = SESSION_CAP, { heavy, first = [] }: { heavy?: (c: Card) => boolean; first?: readonly string[] } = {}): Session {
   const due = dueCards(cards, today);
-  const taken = due.length <= cap ? due : spreadOverSections(due, today, cap);
-  const rand = rng(hashSeed(`${today}/${round}`));
-  return { cards: interleave(taken, (c) => c.source.section, rand, (c) => `${c.source.unit}/${c.source.kind}`), more: due.length - taken.length };
+  const much = heavy ? due.filter(heavy).slice(HEAVY_A_SITTING) : [];
+  const pool = due.filter((c) => !much.includes(c));
+  const taken = pool.length <= cap ? pool : spreadOverSections(pool, today, cap);
+  const mix = (seed: string) => interleave(taken, (c) => c.source.section, rng(hashSeed(seed)), (c) => `${c.source.unit}/${c.source.kind}`);
+  let order = mix(`${today}/${round}`);
+  if (heavy) {
+    // Of a number of mixed orders the one that keeps the heavy cards apart and does not open with one. The first of the best, so it is the same each time.
+    const cost = (list: readonly Card[]) => list.filter((c, i) => heavy(c) && (i === 0 || heavy(list[i - 1]!))).length;
+    let best = cost(order);
+    for (let i = 1; i < 60 && best > 0; i++) {
+      const other = mix(`${today}/${round}/${i}`);
+      if (cost(other) < best) [order, best] = [other, cost(other)];
+    }
+  }
+  const front = first.flatMap((id) => order.filter((c) => c.id === id));
+  return { cards: [...front, ...order.filter((c) => !front.includes(c))], more: due.length - taken.length };
 }
 
 /** `cap` of the due cards (given longest overdue first), taken a section at a time. */

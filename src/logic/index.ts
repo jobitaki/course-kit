@@ -25,15 +25,19 @@ function proofRule(ex: ProofFamily, stage: number): string {
 export const logic = (options: LogicOptions): SubjectPlugin => ({
   id: LOGIC,
   options,
+  // A proof, or a case that breaks a statement, is built, and the checker judges it: a quiz that Claude writes asks about none of these.
   kinds: [
-    defineKind({ kind: "proof", label: "Build a proof", Component: ProofExercise, family: true, reviewRule: proofRule, exam: proofExam, open: openStages }),
-    defineKind({ kind: "counterexample", label: "True or false", Component: CounterExercise, exam: counterExam }),
+    defineKind({ kind: "proof", label: "Build a proof", Component: ProofExercise, family: true, quiz: false, heavy: true, reviewRule: proofRule, exam: proofExam, open: openStages }),
+    defineKind({ kind: "counterexample", label: "True or false", Component: CounterExercise, quiz: false, minutes: 3, exam: counterExam }),
     // No exam asks for one: an exam that waited for a whole proof to be written and rated would be about that one question.
     defineKind({
       kind: "written",
       label: "Write a proof",
       Component: WrittenExercise,
       selfRated: true,
+      quiz: false,
+      heavy: true,
+      minutes: 8,
       ownVersions: true,
       lede: {
         alone: "Now use it. Here you write the proofs in your own words, which the page cannot check: you compare each one with a checked proof and rate it yourself. Every exercise has three hints.",

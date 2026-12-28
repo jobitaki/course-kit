@@ -21,7 +21,9 @@ import { ToolsProvider, type ToolsAccess } from "./components/ToolsPanel";
 import type { NoteCard } from "./components/ThreadNote";
 import { ContentsStore } from "./contents";
 import { connectDraftsToHost, hotExtras } from "./drafts";
-import { sessionToHot } from "./review";
+import { placeToHot } from "./quiz";
+import { readPlace } from "./reviewPlace";
+import { useReview } from "./useReview";
 import { ExamLockProvider, type ExamLock } from "./examLock";
 import { professorPause } from "./exams";
 import { OFFICE_HOURS_ID } from "./officeHours";
@@ -55,7 +57,8 @@ export function App() {
   const cards = useCards(caps, progress.units, progress.load, storedThreads);
   const exams = useExams(caps);
   // A review session lives here, not in the review view, so that leaving the page for a lesson and coming back finds it as it was.
-  const reviewMemory = useRef<ReviewMemory>({ session: null, round: 0, kept: new Map() });
+  const [reviewMemory] = useState<ReviewMemory>(() => ({ session: null, round: 0, kept: new Map(), fromLast: readPlace() }));
+  const review = useReview(caps, cards, progress, storedThreads, exams);
   const work = useWorkDrafts(caps);
   const { look, choose, saveFailed: lookSaveFailed, retry: retryLook } = useLook(caps);
   const strip = useStrip(caps);
@@ -123,17 +126,18 @@ export function App() {
 
   // Keep unsent text across a republish of the page, and with it where a review session stands.
   useEffect(() => {
-    const memory = reviewMemory.current;
+    const memory = reviewMemory;
     const off = hotExtras.provide(
       "review",
-      () => (memory.today ? sessionToHot(memory.session, memory.today, memory.round) : memory.fromLast),
+      () => (memory.today && memory.fromLast === undefined ? placeToHot(memory.session, memory.quiz, memory.today, memory.round) : memory.fromLast),
       (data) => {
         memory.fromLast = data;
+        memory.handedOver = true;
       },
     );
     connectDraftsToHost();
     return off;
-  }, []);
+  }, [reviewMemory]);
 
   // The height that is really visible, which shrinks when an on-screen keyboard is up. The question
   // bubble sizes itself by it so that its box and buttons stay above the keyboard.
@@ -187,24 +191,26 @@ export function App() {
       threads: { load: threads.loadState, slow: threads.slow },
       cardsFailed: cards.load === "failed",
       examsFailed: exams.known === "failed",
-      cardsOrExamsSaveFailed: cards.saveFailed || exams.saveFailed,
+      cardsOrExamsSaveFailed: cards.saveFailed || review.saveFailed || exams.saveFailed,
       workSaveFailed: work.saveFailed,
       workLoadFailed: work.loadFailed,
       lookSaveFailed,
+      limitSaveFailed: review.limitSaveFailed,
       stripSaveFailed: strip.saveFailed,
     },
     () => {
       progress.retry();
       if (threads.loadState === "failed") threads.reload();
       cards.retry();
+      review.retry();
       exams.retry();
       work.retry();
       retryLook();
       strip.retry();
     },
   );
-  // Until the cards are known the header says nothing about how many are due.
-  const due = cards.ready === "yes" ? cards.due.length : null;
+  // What is left of today's share. Until the cards are known the header says nothing about it.
+  const due = cards.ready === "yes" ? review.cards.length : null;
   const statusText = status.map((s) => s.text).join(" ");
   useEffect(() => {
     if (statusText) announce(statusText);
@@ -260,7 +266,7 @@ export function App() {
         ) : practice ? (
           <PracticeView key={practice.chapter.id} located={practice} professor={professor} threads={threads} progress={progress} announce={announce} onLiveBoxClosed={setLiveBoxClosed} cardOf={cardOf} />
         ) : route.view === "review" ? (
-          <ReviewView cards={cards} threads={threads} progress={progress} announce={announce} memory={reviewMemory.current} sample={caps.sample} />
+          <ReviewView cards={cards} threads={threads} progress={progress} announce={announce} memory={reviewMemory} review={review} sample={caps.sample} />
         ) : route.view === "office-hours" ? (
           <OfficeHoursView professor={professor} threads={threads} progress={progress} cardOf={cardOf} announce={announce} />
         ) : route.view === "toolkit" ? (
@@ -268,7 +274,7 @@ export function App() {
         ) : examUnit ? (
           <ExamView key={examUnit.id} unit={examUnit} exams={exams} progress={progress} announce={announce} />
         ) : (
-          <CourseMap progress={progress} exams={exams} due={due} cardsFailed={cards.ready === "failed"} cardCount={cards.all.length} unknown={route.view === "unknown" ? route.name : undefined} />
+          <CourseMap progress={progress} exams={exams} due={due} review={review} cardsFailed={cards.ready === "failed"} cardCount={cards.all.length} unknown={route.view === "unknown" ? route.name : undefined} />
         )}
         </PartBoundary>
         <PartBoundary name="contents" key={`contents:${routeKey}`}>

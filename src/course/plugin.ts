@@ -85,6 +85,15 @@ export interface ExerciseKind<K extends ExerciseKindId = ExerciseKindId> {
   lede?: { alone: string; beside: string };
   /** What a review card of it says about when it counts as right. "Your first check counts…" when left out. */
   reviewRule?(ex: ExerciseKinds[K], stage: number): string;
+  /**
+   * Whether a review quiz, which Claude writes, may ask about it. `false` where the answer is something that is built and that only the
+   * checker can judge (a proof, a term, a type): such a card is reviewed as itself. Left out: whatever an exam can ask, by the exam's words.
+   */
+  quiz?: false | ((ex: ExerciseKinds[K]) => boolean);
+  /** It takes long and asks for much, like a proof. A day of review has few of these (app/share.ts). */
+  heavy?: true;
+  /** About how many minutes a review of one takes, until the student's own times are known. 2 when left out, 6 for a heavy one. */
+  minutes?: number;
   /** How an exam asks it. Left out for a kind that no exam asks. */
   exam?: ExamSupport<K>;
   /** What of it the student has still to find by themselves, as statements: the professor is told not to give it away. What may be used for a statement goes before it, with "To prove: " between. */
@@ -92,9 +101,10 @@ export interface ExerciseKind<K extends ExerciseKindId = ExerciseKindId> {
 }
 
 /** A kind as the centre sees it, which does not know which kind it is: looked up by an exercise's `kind`, it is only ever given exercises of that kind. */
-export interface AnyExerciseKind extends Omit<ExerciseKind, "Component" | "reviewRule" | "exam" | "open"> {
+export interface AnyExerciseKind extends Omit<ExerciseKind, "Component" | "reviewRule" | "quiz" | "exam" | "open"> {
   Component: ComponentType<{ ex: Exercise; env: ExerciseEnv }>;
   reviewRule?(ex: Exercise, stage: number): string;
+  quiz?: false | ((ex: Exercise) => boolean);
   exam?: AnyExamSupport;
   open?(ex: Exercise, at: { sectionId: string; saved: SectionProgress; draft: (key: string) => string }): string[];
 }

@@ -885,6 +885,15 @@ textarea:disabled { opacity: 0.6; }
 .map-today { list-style: none; margin: 0; padding: 0; align-self: stretch; display: flex; flex-direction: column; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .map-today li + li { border-top: 1px solid var(--line); }
 .map-due { color: var(--accent); }
+/* What to do now: the one thing on the map that speaks to the student. */
+.advice { display: flex; flex-direction: column; gap: 10px; align-self: stretch; min-width: 0; max-width: 860px; background: var(--sheet) var(--grain); border: 1px solid var(--line); border-left: 4px solid var(--accent); padding: 16px 20px; }
+.advice h2 { font-size: 1.2rem; margin: 0; }
+.advice p { max-width: 65ch; overflow-wrap: anywhere; }
+.advice .btn { overflow-wrap: anywhere; }
+.advice .exercise-actions:empty { display: none; }
+.review-limit { display: flex; flex-direction: column; gap: 10px; }
+.review-limit .tabs { gap: 8px; }
+.review-moved { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 4px; max-width: 70ch; overflow-wrap: anywhere; }
 .unit-exam { border-top: 1px solid var(--line); }
 
 .review, .office, .exam { display: flex; flex-direction: column; gap: 20px; max-width: 860px; min-width: 0; }

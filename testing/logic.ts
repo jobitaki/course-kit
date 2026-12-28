@@ -3,7 +3,7 @@ export { activeBox, factsToTap } from "../src/logic/components/MoveForm";
 export { WrittenExercise } from "../src/logic/components/WrittenExercise";
 export { counterContext, proofContext } from "../src/logic/context";
 export { type CounterEx, type CounterSetup, counterModel, counterSetup, counterText, gradeCounter, numbersUpTo, parseCounter, worldPicture } from "../src/logic/counter";
-export { forOneQuestion } from "../src/logic/exam";
+export { forOneCard, forOneQuestion } from "../src/logic/prompts";
 export { type Box, UNTAUGHT, casesToRepeat, earlierCases, fillBox, formOf, offers, openDraft, partsOf, suggested, symbolsFor } from "../src/logic/form";
 export { helpfulMove, hintsAt } from "../src/logic/hints";
 export { withNames } from "../src/logic/names";

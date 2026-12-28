@@ -105,7 +105,7 @@ function Written({ ex, env, setup }: { ex: WrittenEx; env: ExerciseEnv; setup: S
       </p>
       <ClaimView setup={setup} />
       <TheoryRules setup={setup} />
-      {mode !== "saved" && <OtherVersions base={draftKeys.answer(env.sectionId, ex.id)} before={oldAnswerKey(env.sectionId, ex.id) ?? undefined} announce={env.announce} />}
+      {mode !== "saved" && !env.once && <OtherVersions base={draftKeys.answer(env.sectionId, ex.id)} before={oldAnswerKey(env.sectionId, ex.id) ?? undefined} announce={env.announce} />}
 
       {mode === "answering" && (
         <>

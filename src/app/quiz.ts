@@ -1,28 +1,31 @@
 // A short quiz in place of a sitting of review cards. The page asks Claude
 // (the `sample` capability) for one new question on each of a few due cards:
-// multiple choice, or a sentence or two of writing. What the student gets
-// right or wrong counts for the card exactly as a review of the card itself
-// would (review.ts), so the boxes and their days stay as they are; only what
-// is asked is new each time.
+// multiple choice, or a sentence or two of writing.
 //
 // Decisions:
+//   - Only a right answer counts for the card, which moves up as in a review
+//     of the card itself (review.ts). A question that Claude has written can
+//     be poor or wrong, so a wrong answer costs nothing: the card stays in its
+//     box and due, and is reviewed as itself. A question that is skipped, or
+//     that the student says is wrong, leaves the card as it was.
 //   - Claude is sent the card's own content: what it asked, its right answer,
-//     and the start of its lesson. A card with no answer in words (an
-//     exercise that only its checker can judge, work on the student's own
-//     design) is not quizzed: it stays for a review of the cards themselves.
+//     and the start of its lesson. A card whose answer is built and checked,
+//     or that has none in words (work on the student's own design), is not
+//     quizzed (`quizzable`): it stays for a review of the cards themselves.
 //   - The reply is JSON, and is trusted with nothing: every field is checked
 //     and cut to length, a question that does not fit is dropped, and a reply
 //     with no usable question is a failure the page says.
 //   - Which option is right is decided here, not by where Claude put it: the
 //     options are shuffled with a seed.
 // Pure functions, no React.
-import { kindOf } from "../course/kinds";
+import { kindOf, quizzable } from "../course/kinds";
 import { findSection } from "../course/lookup";
 import type { Exercise, RetrievalQuestion } from "../course/types";
 import { passageContext } from "../professor/passage";
 import type { Thread } from "../professor/threads";
 import { hashSeed, rng, shuffled } from "./random";
-import type { Card } from "./review";
+import type { Day } from "./clock";
+import { LAST_BOX, sessionFromHot, sessionToHot, type Card, type SessionAt } from "./review";
 
 /** How many questions a quiz has at most. */
 export const QUIZ_SIZE = 5;
@@ -33,6 +36,8 @@ const MAX_PROMPT = 600;
 const MAX_OPTION = 300;
 const MAX_WHY = 600;
 const MAX_MODEL = 1200;
+/** The longest answer the box of a written question takes. */
+export const MAX_WRITTEN = 4000;
 
 const clip = (s: string, n: number): string => (s.length > n ? s.slice(0, n).trimEnd() + "…" : s);
 
@@ -49,7 +54,7 @@ export interface QuizSource {
   answer: string;
 }
 
-/** What a card was made from, as the review page has found it. */
+/** What a card was made from, as the review page has found it. An exercise in stages comes with the stage that is due and no other (`onlyStage`). */
 export interface CardParts {
   where: string;
   exercise?: Exercise;
@@ -77,8 +82,8 @@ export function quizSource(card: Card, parts: CardParts): QuizSource | null {
   if (!ex) return null;
   if (ex.kind === "explain") return ex.openDesign ? null : make(ex.prompt, ex.answer);
   // Any other kind says what it asks and what is right in the words it has for an exam.
-  const exam = kindOf(ex).exam;
-  if (!exam || exam.eligible?.(ex) === false) return null;
+  if (!quizzable(ex)) return null;
+  const exam = kindOf(ex).exam!;
   try {
     return make([exam.prompt(ex), exam.subject?.(ex) ?? "", ...(exam.givens?.(ex) ?? [])].filter(Boolean).join("\n"), exam.model(ex));
   } catch {
@@ -178,9 +183,13 @@ export interface QuizGiven {
   text?: string;
   /** The model answer is showing. */
   shown?: boolean;
-  result?: "right" | "wrong";
-  /** The box the answer put the card in. Left out when the card was gone by then. */
+  result?: "right" | "wrong" | "skipped";
+  /** The student says that something is wrong with the question. */
+  doubted?: true;
+  /** The box a right answer put the card in. Left out when the card was gone by then. */
   box?: number;
+  /** The card has reached the last box with it: how many days ago the student first met it. */
+  kept?: number;
 }
 
 /** A quiz as far as it has got. */
@@ -188,4 +197,68 @@ export interface QuizAt {
   items: QuizItem[];
   index: number;
   given: Record<string, QuizGiven>;
+}
+
+/** What an answer means for its card. Null: nothing, the card is left as it was. */
+export const quizOutcome = (result: QuizGiven["result"]): "up" | "meet-again" | null => (result === "right" ? "up" : result === "wrong" ? "meet-again" : null);
+
+// ---- A quiz across a reload of the page --------------------------------------------------------
+
+const count = (x: unknown): number | undefined => (typeof x === "number" && Number.isInteger(x) && x >= 0 && x < 100_000 ? x : undefined);
+
+/**
+ * The quiz the page was in before it was loaded again, with what was answered.
+ * The data crossed a reload and is checked like stored data. A question whose
+ * card is gone is left out, and the place in the quiz moves up with it.
+ */
+export function quizFromHot(data: unknown, cards: readonly Card[]): QuizAt | null {
+  const d = data as { items?: unknown; index?: unknown; given?: unknown } | null | undefined;
+  if (!d || typeof d !== "object" || !Array.isArray(d.items)) return null;
+  const live = new Set(cards.filter((c) => c.removedAt === undefined).map((c) => c.id));
+  const index = count(d.index) ?? 0;
+  const items: QuizItem[] = [];
+  let at = 0;
+  d.items.slice(0, 50).forEach((raw, i) => {
+    const q = raw as Record<string, unknown> | null;
+    if (!q || typeof q !== "object" || typeof q.cardId !== "string" || !live.has(q.cardId) || items.some((x) => x.cardId === q.cardId)) return;
+    const base = { cardId: q.cardId, where: text(q.where, MAX_PROMPT), prompt: text(q.prompt, MAX_PROMPT + 1) };
+    if (!base.prompt) return;
+    if (q.kind === "write" && text(q.model, MAX_MODEL + 1)) items.push({ ...base, kind: "write", model: text(q.model, MAX_MODEL + 1) });
+    else if (q.kind === "choice" && Array.isArray(q.options) && q.options.length >= 3 && q.options.length <= 5) {
+      const options = q.options.map((o) => text(o, MAX_OPTION + 1));
+      const answer = count(q.answer);
+      if (options.some((o) => !o) || answer === undefined || answer >= options.length) return;
+      items.push({ ...base, kind: "choice", options, answer, why: text(q.why, MAX_WHY + 1) });
+    } else return;
+    if (i < index) at += 1;
+  });
+  if (items.length === 0) return null;
+  const given: Record<string, QuizGiven> = {};
+  const all = d.given && typeof d.given === "object" ? (d.given as Record<string, unknown>) : {};
+  for (const item of items) {
+    const g = (Object.hasOwn(all, item.cardId) ? all[item.cardId] : null) as Record<string, unknown> | null;
+    if (!g || typeof g !== "object") continue;
+    const [picked, box, kept] = [count(g.picked), count(g.box), count(g.kept)];
+    given[item.cardId] = {
+      ...(picked !== undefined && item.kind === "choice" && picked < item.options.length ? { picked } : {}),
+      ...(typeof g.text === "string" ? { text: g.text.slice(0, MAX_WRITTEN) } : {}),
+      ...(g.shown === true ? { shown: true } : {}),
+      ...(g.result === "right" || g.result === "wrong" || g.result === "skipped" ? { result: g.result } : {}),
+      ...(g.doubted === true ? { doubted: true as const } : {}),
+      ...(box !== undefined && box >= 1 && box <= LAST_BOX ? { box } : {}),
+      ...(kept !== undefined ? { kept } : {}),
+    };
+  }
+  return { items, index: Math.min(at, items.length), given };
+}
+
+/** Where the student is in review, as it is handed to the next load of the page: a sitting or a quiz, by the ids of the cards. */
+export function placeToHot(session: SessionAt | null, quiz: QuizAt | null | undefined, today: Day, rounds: number): unknown {
+  const place = sessionToHot(session, today, rounds);
+  return quiz ? { ...((place as object | undefined) ?? { day: today, rounds }), quiz } : place;
+}
+/** The same read back. A sitting or a quiz from another day is over. */
+export function placeFromHot(data: unknown, cards: readonly Card[], today: Day): { session: SessionAt | null; quiz: QuizAt | null; rounds: number } | null {
+  const back = sessionFromHot(data, cards, today);
+  return back && { ...back, quiz: quizFromHot((data as { quiz?: unknown }).quiz, cards) };
 }

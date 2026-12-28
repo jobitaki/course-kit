@@ -1,30 +1,36 @@
-// The daily review: a short quiz that Claude writes from a few of the cards
-// due today (quiz.ts), or those cards themselves, one at a time, in an order
-// that mixes sections; and a list of every card with its box and its next date.
+// The daily review: a short quiz that Claude writes from a few of the cards of
+// today's share (quiz.ts, share.ts), or those cards themselves, one at a time,
+// in an order that mixes sections; how many cards a day has; and a list of
+// every card with its box and its next date.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PartBoundary } from "./PartBoundary";
 import { flushSync } from "react-dom";
 import { findSection, taughtBy } from "../../course/lookup";
-import { isFamily, kindOf } from "../../course/kinds";
+import { exerciseKinds, isFamily, kindOf } from "../../course/kinds";
 import { homeOf, homeOfQuestion } from "../../course/moved";
 import { findExercise } from "../../course/pool";
 import type { Exercise, RetrievalQuestion as Question } from "../../course/types";
 import type { Thread } from "../../professor/threads";
-import { addDays, dayInWords, type Day } from "../clock";
+import { cardsText, minutesText } from "../advice";
+import { addDays, dayInWords, dayOf, daysBetween, type Day } from "../clock";
 import { draftKeys, drafts } from "../drafts";
 import { ExamLockNotice, useExamLock } from "../examLock";
-import { OFFICE_HOURS_ID } from "../officeHours";
-import { RATINGS, type Rating, type SectionProgress } from "../progress";
+import { OFFICE_DRAFT, OFFICE_HOURS_ID } from "../officeHours";
+import { RATINGS, type Rating, type SectionProgress, type UnitProgress } from "../progress";
 import { FRESH, RATING_LABEL, type QuestionPhase } from "../retrieval";
 import { course } from "../../course/current";
 import type { Sample } from "../../platform/claude";
-import { parseQuiz, quizPrompt, quizSource, QUIZ_SIZE, type QuizAt, type QuizGiven, type QuizSource } from "../quiz";
-import { buildSession, effectiveDue, intervalOf, isDue, LAST_BOX, SESSION_CAP, sessionFromHot, type Card, type CardResult, type SessionAt, type ThreadsKnown } from "../review";
+import { parseQuiz, placeFromHot, placeToHot, quizOutcome, quizPrompt, quizSource, QUIZ_SIZE, type QuizAt, type QuizGiven, type QuizItem, type QuizSource } from "../quiz";
+import { addedAtOf, buildSession, effectiveDue, intervalOf, isDue, LAST_BOX, SESSION_CAP, type Card, type CardResult, type SessionAt, type ThreadsKnown } from "../review";
+import { keepPlace } from "../reviewPlace";
+import { limitChoices, reviewRules, type Limit } from "../share";
+import { cardKind, dueExercise, isHeavy, type ReviewToday } from "../useReview";
 import { ReviewQuiz } from "./ReviewQuiz";
 import { homeHref, lessonHref, officeHoursHref } from "../routing";
 import type { Cards } from "../useCards";
 import type { Progress } from "../useProgress";
 import type { Threads } from "../useThreads";
+import { Prose } from "./Prose";
 import { RetrievalQuestion } from "./RetrievalQuestion";
 import { Body } from "./exercises/ExerciseList";
 import type { ExerciseEnv } from "./exercises/useWork";
@@ -42,6 +48,9 @@ interface CardInfo {
   where: string;
   /** A link back to the lesson, when there is one. */
   href: string;
+  /** The title of that lesson. */
+  lesson?: string;
+  /** As it is reviewed: of an exercise in stages, only the one that is due. */
   exercise?: Exercise;
   question?: Question;
   thread?: Thread;
@@ -53,7 +62,19 @@ interface CardInfo {
 
 type ThreadsState = ThreadsKnown & { state: "yes" | "loading" | "failed" };
 
-function describe(card: Card, threads: readonly Thread[], known: ThreadsState): CardInfo {
+/** What the student has saved, as far as a card is worked out from it. */
+interface Saved {
+  threads: readonly Thread[];
+  known: ThreadsState;
+  units: Readonly<Record<string, UnitProgress>>;
+}
+
+function describe(card: Card, saved: Saved): CardInfo {
+  const info = whatItIs(card, saved);
+  const lesson = findSection(card.source.section);
+  return lesson && info.href ? { ...info, lesson: lesson.section.title } : info;
+}
+function whatItIs(card: Card, { threads, known, units }: Saved): CardInfo {
   const s = card.source;
   const asked = s.kind === "thread" ? threads.find((t) => t.id === s.threadId) : undefined;
   const located = findSection(asked ? asked.passageId : s.kind === "question" ? homeOfQuestion(s.section, s.questionId ?? "") : s.section);
@@ -61,7 +82,7 @@ function describe(card: Card, threads: readonly Thread[], known: ThreadsState): 
   const href = located ? lessonHref(located.section.slug) : s.section === OFFICE_HOURS_ID ? officeHoursHref : "";
   if (s.kind === "exercise") {
     const found = findExercise(s.section, s.exerciseId ?? "");
-    return found ? { title: found.exercise.title, kind: kindOf(found.exercise).label, where, href, exercise: found.exercise, gone: false } : { title: "An exercise that is no longer here", kind: "Exercise", where, href, gone: true };
+    return found ? { title: found.exercise.title, kind: kindOf(found.exercise).label, where, href, exercise: dueExercise(card, found.exercise, units), gone: false } : { title: "An exercise that is no longer here", kind: "Exercise", where, href, gone: true };
   }
   if (s.kind === "question") {
     const q = located?.section.questions.find((x) => x.id === s.questionId);
@@ -82,15 +103,32 @@ function describe(card: Card, threads: readonly Thread[], known: ThreadsState): 
  */
 const heading = (info: CardInfo, decided: boolean): string => (info.exercise && !decided ? info.kind : info.title);
 
-const outcomeLine = (result: CardResult, box: number): string =>
+/** How long the student has known a card that has just come into the last box, in days. Undefined for any other, and for one met only lately. */
+function keptDays(card: Card, today: Day): number | undefined {
+  if (card.box !== LAST_BOX) return undefined;
+  const since = card.history.filter((h) => h.at >= addedAtOf(card));
+  const rights = since.length - 1 - since.map((h) => h.result).lastIndexOf("wrong");
+  if (rights > LAST_BOX - 1) return undefined;
+  const days = daysBetween(dayOf(card.createdAt), today);
+  return days >= 7 ? days : undefined;
+}
+const outcomeLine = (result: CardResult, box: number, kept?: number): string =>
   result === "right"
-    ? `Counted as right. This card is now in box ${box} of ${LAST_BOX} and comes back in ${intervalOf(box)} days.`
+    ? `Counted as right. This card is now in box ${box} of ${LAST_BOX} and comes back in ${intervalOf(box)} days.${kept !== undefined ? ` You first met this ${kept} days ago and still have it.` : ""}`
     : "Counted as not yet. This card goes back to box 1 and comes back tomorrow.";
+/** What became of the card of a quiz question. */
+const quizLine = (g: QuizGiven, card: Card | undefined): string => {
+  if (g.doubted && g.result !== "right") return "Noted. The card stays as it was, and the question is listed at the end of the quiz, so that you can ask the professor about it.";
+  if (g.box !== undefined) return outcomeLine("right", g.box, g.kept);
+  if (!card) return "This card is no longer in your review.";
+  if (g.result === "right") return "Right. This card had been reviewed already, so it stays where it is.";
+  return "This costs you nothing: the card stays in its box. It comes once more as itself, card by card.";
+};
 
 /** Clears whatever was typed the last time a card was shown: each meeting starts from fresh work. */
-function resetCardWork(card: Card, threads: readonly Thread[], known: ThreadsState, kept: Map<string, unknown>): void {
+function resetCardWork(card: Card, saved: Saved, kept: Map<string, unknown>): void {
   const scope = reviewScope(card.source.section);
-  const { exercise, question } = describe(card, threads, known);
+  const { exercise, question } = describe(card, saved);
   for (const key of [...kept.keys()]) if (key.startsWith(`${card.id}/`)) kept.delete(key);
   if (question) drafts.set(draftKeys.answer(scope, question.id), "");
   if (!exercise) return;
@@ -115,8 +153,12 @@ export interface ReviewMemory {
   kept: Map<string, unknown>;
   /** The day the review cards go by, once they are known: what a snapshot of the session is dated with. */
   today?: Day;
-  /** Where the last version of the page was in a session, handed over when the page was republished. Taken up once the cards are known. */
+  /** Where the page was in review before it was loaded again (after a reload) or republished. Taken up once the cards are known. */
   fromLast?: unknown;
+  /** It was republished, and what was typed on the card came along. */
+  handedOver?: boolean;
+  /** How long the card or question on screen has been looked at. Left out where that is not known, as after a reload. */
+  clock?: { ms: number; since: number | null };
 }
 
 /** State that is remembered under a key of the review memory, so a card drawn again starts where it was left. */
@@ -139,16 +181,20 @@ type QuizState = { phase: "making" } | { phase: "failed" } | ({ phase: "on" } & 
  * `sample` is what writes a quiz. Without it (a plain browser, or a view where Claude cannot be asked) review is the cards themselves, as
  * it also is whenever the student chooses so.
  */
-export function ReviewView({ cards, threads, progress, announce, memory, sample }: { cards: Cards; threads: Threads; progress: Progress; announce: (text: string) => void; memory: ReviewMemory; sample: Sample | null }) {
+export function ReviewView({ cards, review, threads, progress, announce, memory, sample }: { cards: Cards; review: ReviewToday; threads: Threads; progress: Progress; announce: (text: string) => void; memory: ReviewMemory; sample: Sample | null }) {
   const [tab, setTab] = useState<"session" | "list">("session");
   const [session, setSessionState] = useState<SessionState | null>(memory.session);
+  /** Every change is kept for a reload of the page, in this tab only. */
+  const keep = () => keepPlace(placeToHot(memory.session, memory.quiz, cards.today, memory.round));
   const setSession = (next: SessionState | null) => {
     memory.session = next;
+    keep();
     setSessionState(next);
   };
   const [quiz, setQuizState] = useState<QuizState | null>(memory.quiz ? { phase: "on", ...memory.quiz } : null);
   const setQuiz = (next: QuizState | null) => {
     memory.quiz = next?.phase === "on" ? { items: next.items, index: next.index, given: next.given } : null;
+    keep();
     setQuizState(next);
   };
   /** Stops a quiz that is being written. */
@@ -161,29 +207,72 @@ export function ReviewView({ cards, threads, progress, announce, memory, sample 
   const known = cards.threads;
   const lock = useExamLock();
   const ready = cards.ready === "yes";
+  const saved = useMemo<Saved>(() => ({ threads: threads.all, known, units: progress.units }), [threads.all, known, progress.units]);
+
+  // How long a card takes, not counting the time that the page is out of sight.
+  useEffect(() => {
+    const look = () => {
+      const c = memory.clock;
+      if (!c) return;
+      const now = Date.now();
+      if (c.since !== null) c.ms += now - c.since;
+      c.since = document.visibilityState === "visible" ? now : null;
+    };
+    look();
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      document.removeEventListener("visibilitychange", look);
+      look();
+      if (memory.clock) memory.clock.since = null;
+    };
+  }, [memory]);
+  const startClock = () => (memory.clock = { ms: 0, since: Date.now() });
+  const stopClock = (kind: string) => {
+    const c = memory.clock;
+    memory.clock = undefined;
+    if (c) review.took(kind, (c.ms + (c.since === null ? 0 : Date.now() - c.since)) / 1000);
+  };
 
   // A session the last version of the page was in is taken up where it was, once the cards are known.
   memory.today = today;
   useEffect(() => {
     if (!ready || memory.fromLast === undefined) return;
-    const back = sessionFromHot(memory.fromLast, cards.all, today);
+    const back = placeFromHot(memory.fromLast, cards.all, today);
     memory.fromLast = undefined;
-    if (!back || memory.session) return;
+    if (!back || memory.session || memory.quiz) return;
     memory.round = Math.max(memory.round, back.rounds);
-    if (back.session) setSession(back.session);
+    const at = back.session;
+    // What was done on an answered card is gone with a reload: the session goes on with the next one.
+    if (at && !memory.handedOver && at.index < at.cards.length && at.results[at.cards[at.index]!.id]) at.index += 1;
+    if (at) setSession(at);
+    if (back.quiz) setQuiz({ phase: "on", ...back.quiz });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
-  /** The cards a quiz would ask about now: those of a sitting that have a question and an answer in words, the first few. */
+  /** The cards of today's share that a quiz can ask about, with their text. One that a quiz question went wrong on today is not among them. */
+  const quizzable = useMemo(() => {
+    const out = new Map<string, QuizSource>();
+    if (!sample || !ready) return out;
+    for (const card of review.cards) {
+      if (review.again.has(card.id)) continue;
+      const info = describe(card, saved);
+      const source = info.gone || info.waiting ? null : quizSource(card, info);
+      if (source) out.set(card.id, source);
+    }
+    return out;
+  }, [sample, ready, review.cards, review.again, saved]);
+  const canQuiz = quizzable.size > 0;
+  const inQuiz = Math.min(QUIZ_SIZE, quizzable.size);
+  /** The cards of the share for a sitting, mixed, those to begin with first. */
+  const sitting = (of: readonly Card[], round: number, cap?: number) => buildSession(of, today, round, cap, { heavy: isHeavy, first: review.easy });
   const quizPicks = (round: number): QuizSource[] =>
-    buildSession(cards.all, today, round, SESSION_CAP)
-      .cards.flatMap((card) => {
-        const info = describe(card, threads.all, known);
-        const source = info.gone || info.waiting ? null : quizSource(card, info);
-        return source ? [source] : [];
-      })
-      .slice(0, QUIZ_SIZE);
-  const canQuiz = useMemo(() => !!sample && ready && quizPicks(memory.round).length > 0, [sample, ready, cards.all, today, threads.all, known]); // eslint-disable-line react-hooks/exhaustive-deps
+    sitting(
+      review.cards.filter((c) => quizzable.has(c.id)),
+      round,
+      SESSION_CAP,
+    )
+      .cards.slice(0, QUIZ_SIZE)
+      .map((c) => quizzable.get(c.id)!);
 
   const startQuiz = async () => {
     if (!ready || lock || !sample || writing.current) return;
@@ -203,6 +292,7 @@ export function ReviewView({ cards, threads, progress, announce, memory, sample 
       const items = parseQuiz(text, sources, String(Date.now()));
       if (items.length === 0) throw new Error("no question in the reply");
       memory.round = round + 1;
+      startClock();
       flushSync(() => setQuiz({ phase: "on", items, index: 0, given: {} }));
       announce(`Question 1 of ${items.length}.`);
       cardHead.current?.focus({ preventScroll: true });
@@ -226,40 +316,64 @@ export function ReviewView({ cards, threads, progress, announce, memory, sample 
   const quizItem = onQuiz && onQuiz.index < onQuiz.items.length ? onQuiz.items[onQuiz.index]! : null;
   const quizCard = quizItem ? cards.all.find((c) => c.id === quizItem.cardId) : undefined;
   const giveQuiz = (given: QuizGiven) => onQuiz && quizItem && setQuiz({ ...onQuiz, given: { ...onQuiz.given, [quizItem.cardId]: given } });
+  const focusAfter = () => setTimeout(() => after.current?.focus({ preventScroll: true }), 0);
   const recordQuiz = (r: CardResult) => {
     if (!onQuiz || !quizItem || onQuiz.given[quizItem.cardId]?.result || !ready) return;
-    // The card may have been removed in another tab while the quiz was open: the answer then counts for nothing.
-    const box = quizCard ? (r === "right" ? Math.min(LAST_BOX, quizCard.box + 1) : 1) : undefined;
-    if (quizCard) cards.answer(quizCard, r);
-    setQuiz({ ...onQuiz, given: { ...onQuiz.given, [quizItem.cardId]: { ...onQuiz.given[quizItem.cardId], result: r, ...(box !== undefined ? { box } : {}) } } });
-    announce(box !== undefined ? outcomeLine(r, box) : r === "right" ? "Right." : "Not yet.");
-    setTimeout(() => after.current?.focus({ preventScroll: true }), 0);
+    let given: QuizGiven = { ...onQuiz.given[quizItem.cardId], result: r };
+    // The card may have been removed or reviewed in another tab while the quiz was open: the answer then counts for nothing.
+    if (quizCard && quizOutcome(r) === "up" && isDue(quizCard, today)) {
+      cards.answer(quizCard, "right");
+      const box = Math.min(LAST_BOX, quizCard.box + 1);
+      const kept = keptDays({ ...quizCard, box, history: [...quizCard.history, { at: Date.now(), result: "right" }] }, today);
+      given = { ...given, box, ...(kept !== undefined ? { kept } : {}) };
+    }
+    if (quizCard && quizOutcome(r) === "meet-again") review.meetAgain(quizCard);
+    stopClock("quiz");
+    giveQuiz(given);
+    announce(quizLine(given, quizCard));
+    focusAfter();
   };
-  const nextQuiz = () => {
-    if (!onQuiz) return;
-    const index = onQuiz.index + 1;
-    flushSync(() => setQuiz({ ...onQuiz, index }));
+  const goQuiz = (at: QuizAt, index: number) => {
+    startClock();
+    flushSync(() => setQuiz({ phase: "on", ...at, index }));
     window.scrollTo(0, 0);
-    if (index < onQuiz.items.length) {
-      announce(`Question ${index + 1} of ${onQuiz.items.length}.`);
+    if (index < at.items.length) {
+      announce(`Question ${index + 1} of ${at.items.length}.`);
       cardHead.current?.focus({ preventScroll: true });
     } else {
       announce("That was the last question of this quiz.");
       top.current?.focus({ preventScroll: true });
     }
   };
+  const nextQuiz = () => onQuiz && goQuiz(onQuiz, onQuiz.index + 1);
+  /** Both leave the card as it was: still due, in the same box. */
+  const skipQuiz = () => {
+    if (!onQuiz || !quizItem) return;
+    goQuiz({ ...onQuiz, given: { ...onQuiz.given, [quizItem.cardId]: { ...onQuiz.given[quizItem.cardId], result: "skipped" } } }, onQuiz.index + 1);
+  };
+  const doubtQuiz = () => {
+    if (!onQuiz || !quizItem) return;
+    const before = onQuiz.given[quizItem.cardId];
+    const given: QuizGiven = { ...before, result: before?.result ?? "skipped", doubted: true };
+    giveQuiz(given);
+    announce(given.result === "right" ? "Noted. The question is listed at the end of the quiz." : quizLine(given, quizCard));
+    focusAfter();
+  };
   const quizDone = onQuiz && onQuiz.index >= onQuiz.items.length;
-  const quizRight = onQuiz ? Object.values(onQuiz.given).filter((g) => g.result === "right").length : 0;
+  const quizCount = (r: QuizGiven["result"]) => (onQuiz ? Object.values(onQuiz.given).filter((g) => g.result === r).length : 0);
+  const quizRight = quizCount("right");
+  const quizAnswered = quizRight + quizCount("wrong");
   const quizGiven = quizItem ? onQuiz!.given[quizItem.cardId] : undefined;
   const quizResult = quizGiven?.result;
 
-  const start = () => {
+  const start = (of: readonly Card[] = review.cards) => {
     if (!ready || lock) return;
     const round = memory.round;
-    const next = buildSession(cards.all, today, round);
+    const next = sitting(of, round);
     if (next.cards.length === 0) return;
-    resetCardWork(next.cards[0]!, threads.all, known, memory.kept);
+    resetCardWork(next.cards[0]!, saved, memory.kept);
     memory.round = round + 1;
+    startClock();
     flushSync(() => {
       setQuiz(null);
       setSession({ ...next, index: 0, round, results: {} });
@@ -272,9 +386,13 @@ export function ReviewView({ cards, threads, progress, announce, memory, sample 
   const current = session && session.index < session.cards.length ? session.cards[session.index]! : null;
   const result = current && session ? session.results[current.id] : undefined;
 
+  /** A card as it stands after its review: a session that was taken up again holds it as it is now, any other as it was. */
+  const cardNow = (card: Card): Card => cards.all.find((c) => c.id === card.id) ?? card;
+
   const record = (card: Card, r: CardResult) => {
     if (!session || session.results[card.id] || !ready) return;
     cards.answer(card, r);
+    stopClock(cardKind(card));
     setSession({ ...session, results: { ...session.results, [card.id]: r } });
     const box = r === "right" ? Math.min(LAST_BOX, card.box + 1) : 1;
     announce(outcomeLine(r, box));
@@ -287,7 +405,8 @@ export function ReviewView({ cards, threads, progress, announce, memory, sample 
     if (!session) return;
     const index = session.index + 1;
     const upcoming = session.cards[index];
-    if (upcoming) resetCardWork(upcoming, threads.all, known, memory.kept);
+    if (upcoming) resetCardWork(upcoming, saved, memory.kept);
+    startClock();
     flushSync(() => setSession({ ...session, index }));
     window.scrollTo(0, 0);
     if (index < session.cards.length) {
@@ -306,7 +425,24 @@ export function ReviewView({ cards, threads, progress, announce, memory, sample 
 
   const finished = session && session.index >= session.cards.length;
   const right = session ? Object.values(session.results).filter((r) => r === "right").length : 0;
-  const dueLeft = cards.due.length;
+  const left = review.cards.length;
+  const more = () => {
+    const n = Math.min(3, review.waiting.length);
+    flushSync(() => {
+      review.more();
+      setQuiz(null);
+      setSession(null);
+      setTab("session");
+    });
+    announce(`${cardsText(n)} more for today.`);
+    top.current?.focus({ preventScroll: true });
+  };
+  /** After a quiz: the cards it went wrong on, and one or two that the page checks. */
+  const follow = useMemo(() => [...review.cards.filter((c) => review.again.has(c.id)), ...review.cards.filter((c) => !review.again.has(c.id) && !quizzable.has(c.id)).slice(0, 2)], [review.cards, review.again, quizzable]);
+  const ended = (list: readonly { card: Card; result: CardResult | undefined }[]) => {
+    const [up, missed] = (["right", "wrong"] as const).map((r) => list.filter((x) => x.result === r).map((x) => ({ card: cardNow(x.card), info: describe(x.card, saved) })));
+    return { up: up!, reread: missed!.find((x) => x.info.href && x.info.lesson)?.info };
+  };
   const nextDue = useMemo(() => cards.all.map((c) => effectiveDue(c, today)).sort()[0], [cards.all, today]);
 
   return (
@@ -316,8 +452,8 @@ export function ReviewView({ cards, threads, progress, announce, memory, sample 
           Review
         </h1>
         <p className="lede">
-          Things you missed come back here after 1 day, then 3, 7 and 16 days, each time you get them right. A quiz asks about a few of
-          them, in new words each time. Nothing has to be cleared in a day: what you do not get to waits for you.
+          Things you missed come back here after 1 day, then 3, 7 and 16 days, each time you get them right. Each day has a small share of
+          them and an end. What you do not get to waits for you.
         </p>
         {cards.load === "off" && <p className="notice">Saving is not available in this view, so your review cards last only until you close the page.</p>}
         <div className="tabs" role="group" aria-label="Parts of review">
@@ -385,17 +521,26 @@ export function ReviewView({ cards, threads, progress, announce, memory, sample 
                 given={onQuiz.given[quizItem.cardId] ?? {}}
                 onGiven={giveQuiz}
                 onResult={recordQuiz}
+                onSkip={skipQuiz}
+                onDoubt={doubtQuiz}
                 announce={announce}
               />
               {quizResult && (
                 <div className="review-after">
                   <p className="review-rule" data-outcome={quizResult} tabIndex={-1} ref={after}>
-                    {quizGiven?.box !== undefined ? outcomeLine(quizResult, quizGiven.box) : "This card is no longer in your review."}
+                    {quizLine(quizGiven!, quizCard)}
+                    {quizGiven!.doubted && quizResult === "right" && " The question is listed at the end of the quiz."}
                   </p>
                   <div className="exercise-actions">
                     <button type="button" className="btn btn-primary" data-next="" onClick={nextQuiz}>
                       {onQuiz.index + 1 < onQuiz.items.length ? "Next question" : "Finish the quiz"}
                     </button>
+                    {quizCard && describe(quizCard, saved).href && (
+                      <a className="btn" href={describe(quizCard, saved).href} data-source="">
+                        {quizCard.source.section === OFFICE_HOURS_ID ? "Open office hours" : "Open the lesson"}
+                      </a>
+                    )}
+                    {!quizGiven!.doubted && <DoubtButton onDoubt={doubtQuiz} />}
                   </div>
                 </div>
               )}
@@ -406,36 +551,35 @@ export function ReviewView({ cards, threads, progress, announce, memory, sample 
             <section className="review-panel" aria-label="Quiz finished" data-quiz="done">
               <p className="review-count">
                 <strong>
-                  Quiz finished: {quizRight} of {onQuiz.items.length} right.
+                  {quizAnswered > 0 ? `Quiz finished: ${quizRight} of ${quizAnswered} right.` : "Quiz finished."}
                 </strong>
               </p>
-              <p>What you got right comes back after a longer wait; the rest comes back tomorrow, asked another way.</p>
-              {dueLeft > 0 ? (
+              <Ended {...ended(onQuiz.items.flatMap((i) => cards.all.filter((c) => c.id === i.cardId).map((card) => ({ card, result: onQuiz.given[i.cardId]?.box !== undefined ? ("right" as const) : onQuiz.given[i.cardId]?.result === "wrong" ? ("wrong" as const) : undefined }))))} />
+              {quizCount("skipped") > 0 && <p data-skipped="">{quizCount("skipped") === 1 ? "The question you passed over changed nothing for its card." : `The ${quizCount("skipped")} questions you passed over changed nothing for their cards.`}</p>}
+              <Doubted items={onQuiz.items.filter((i) => onQuiz.given[i.cardId]?.doubted)} />
+              {left > 0 ? (
                 <>
-                  <p>
-                    {dueLeft} more {dueLeft === 1 ? "card is" : "cards are"} waiting. They keep: there is no need to do them today.
+                  <p data-left={left}>
+                    {left === 1 ? "One card of today's is" : `${left} of today's cards are`} left. {follow.length > 0 && canQuiz ? "Some of them are done card by card." : ""}
                   </p>
                   <div className="exercise-actions">
-                    <a className="btn btn-primary" href={homeHref}>
-                      Stop for today
-                    </a>
+                    {follow.length > 0 && (
+                      <button type="button" className="btn btn-primary" data-follow={follow.length} onClick={() => start(follow)}>
+                        Go on with {cardsText(follow.length)}, card by card
+                      </button>
+                    )}
                     {canQuiz && (
-                      <button type="button" className="btn" onClick={() => void startQuiz()}>
+                      <button type="button" className={follow.length > 0 ? "btn" : "btn btn-primary"} onClick={() => void startQuiz()}>
                         Another short quiz
                       </button>
                     )}
-                    <button type="button" className="btn" onClick={start}>
-                      Review card by card
-                    </button>
+                    <a className="btn" href={homeHref}>
+                      Stop for today
+                    </a>
                   </div>
                 </>
               ) : (
-                <div className="exercise-actions">
-                  <p className="exercise-sum">Nothing more is due today.</p>
-                  <a className="btn" href={homeHref}>
-                    Back to the course map
-                  </a>
-                </div>
+                <DoneForToday review={review} onMore={more} />
               )}
             </section>
           )}
@@ -460,7 +604,7 @@ export function ReviewView({ cards, threads, progress, announce, memory, sample 
                   </ul>
                   <p>A new card is due the day after it is made.</p>
                 </>
-              ) : dueLeft === 0 ? (
+              ) : left === 0 && review.done === 0 && review.waiting.length === 0 ? (
                 <>
                   <p className="review-count">
                     <strong>Nothing is due today.</strong>
@@ -469,45 +613,57 @@ export function ReviewView({ cards, threads, progress, announce, memory, sample 
                     You have {cards.all.length} {cards.all.length === 1 ? "card" : "cards"}. The next one is due {nextDue ? dayInWords(nextDue, today) : "later"}. To
                     practise one sooner, open "All cards" and choose "Review now".
                   </p>
+                  <KnownWell n={review.known} />
+                  <StudyNext review={review} primary />
+                </>
+              ) : left === 0 ? (
+                <>
+                  <DoneForToday review={review} onMore={more} />
+                  <KnownWell n={review.known} />
                 </>
               ) : (
                 <>
-                  <p className="review-count">
+                  <h2 data-advice={review.advice.kind}>{review.advice.title}</h2>
+                  <p>{review.advice.reason}</p>
+                  <p className="review-count" data-share={left}>
                     <strong>
-                      {dueLeft} {dueLeft === 1 ? "card is" : "cards are"} due today.
+                      {cardsText(left)} for today, {minutesText(review.minutes(review.cards))}.
                     </strong>
                   </p>
+                  {review.waiting.length > 0 && !review.welcome && <Waiting n={review.waiting.length} />}
                   {quiz?.phase === "failed" && (
                     <p className="notice" data-quiz="failed">
                       The quiz could not be written this time. Try again in a moment, or go through the cards themselves.
                     </p>
                   )}
-                  {canQuiz ? (
-                    <>
-                      <p>
-                        A short quiz asks about {Math.min(QUIZ_SIZE, dueLeft) === dueLeft ? (dueLeft === 1 ? "it" : "them") : `${QUIZ_SIZE} of them`} in new words: multiple
-                        choice, or a sentence or two of writing. {dueLeft > QUIZ_SIZE && "The others wait, and there is no need to clear them all."}
-                      </p>
-                      <div className="exercise-actions">
-                        <button type="button" className="btn btn-primary" data-start-quiz="" onClick={() => void startQuiz()}>
-                          {quiz?.phase === "failed" ? "Try the quiz again" : "Start a short quiz"}
-                        </button>
-                        <button type="button" className="btn" onClick={start}>
-                          Start review, card by card
-                        </button>
-                      </div>
-                    </>
-                  ) : (
-                    <div className="exercise-actions">
-                      <button type="button" className="btn btn-primary" onClick={start}>
-                        Start review
-                      </button>
-                    </div>
+                  {canQuiz && (
+                    <p data-in-quiz={inQuiz} data-not-in-quiz={left - quizzable.size}>
+                      A short quiz covers {inQuiz === left ? (left === 1 ? "it" : left === 2 ? "both of them" : `all ${left} of them`) : `${inQuiz} of today's ${left} cards`} in new words, in{" "}
+                      {minutesText(review.quizMinutes(inQuiz))}: multiple choice, or a sentence or two of writing.
+                      {left > quizzable.size &&
+                        ` ${cap(countWord(left - quizzable.size))} ${left - quizzable.size === 1 ? "is" : "are"} done ${review.cards.every((c) => quizzable.has(c.id) || (c.source.kind === "exercise" && !review.again.has(c.id))) ? "with the checker" : "card by card"} instead.`}
+                      {quizzable.size > inQuiz && ` The other ${quizzable.size - inQuiz === 1 ? "one" : countWord(quizzable.size - inQuiz)} can wait for another quiz.`}
+                    </p>
                   )}
+                  <div className="exercise-actions">
+                    {review.advice.first === "lesson" && <StudyNext review={review} primary bare />}
+                    {canQuiz && (
+                      <button type="button" className={review.advice.first === "lesson" ? "btn" : "btn btn-primary"} data-start-quiz="" onClick={() => void startQuiz()}>
+                        {quiz?.phase === "failed" ? "Try the quiz again" : "Start a short quiz"}
+                      </button>
+                    )}
+                    <button type="button" className={canQuiz || review.advice.first === "lesson" ? "btn" : "btn btn-primary"} data-start-cards="" onClick={() => start()}>
+                      {canQuiz ? "Start review, card by card" : "Start review"}
+                    </button>
+                    {review.advice.second === "lesson" && review.advice.kind === "either" && <StudyNext review={review} bare />}
+                  </div>
+                  <KnownWell n={review.known} />
                 </>
               )}
             </section>
           )}
+
+          {tab === "session" && !lock && cards.all.length > 0 && !(quiz?.phase === "making") && !quizItem && !current && <LimitChooser review={review} announce={announce} />}
 
           {tab === "session" && !lock && !quiz && session && current && (
             <section className="review-panel review-card" aria-labelledby="review-card-title" data-card={current.id} data-kind={current.source.kind}>
@@ -516,8 +672,8 @@ export function ReviewView({ cards, threads, progress, announce, memory, sample 
                 card={current}
                 position={`Card ${session.index + 1} of ${session.cards.length}`}
                 headRef={cardHead}
-                threads={threads.all}
-                known={known}
+                saved={saved}
+                today={today}
                 kept={memory.kept}
                 progress={progress}
                 announce={announce}
@@ -529,7 +685,7 @@ export function ReviewView({ cards, threads, progress, announce, memory, sample 
               {result && (
                 <div className="review-after">
                   <p className={`verdict ${result === "right" ? "verdict-ok" : "verdict-bad"}`} data-outcome={result} tabIndex={-1} ref={after}>
-                    {outcomeLine(result, result === "right" ? Math.min(LAST_BOX, current.box + 1) : 1)}
+                    {outcomeLine(result, cardNow(current).box, result === "right" ? keptDays(cardNow(current), today) : undefined)}
                   </p>
                   <div className="exercise-actions">
                     <button type="button" className="btn btn-primary" data-next="" onClick={next}>
@@ -548,13 +704,14 @@ export function ReviewView({ cards, threads, progress, announce, memory, sample 
                   Session finished: {right} of {Object.keys(session.results).length} right.
                 </strong>
               </p>
-              {dueLeft > 0 ? (
+              <Ended {...ended(session.cards.map((card) => ({ card, result: session.results[card.id] })))} />
+              {left > 0 ? (
                 <>
-                  <p>
-                    {dueLeft} more {dueLeft === 1 ? "card is" : "cards are"} due today.
+                  <p data-left={left}>
+                    {left === 1 ? "One card of today's is" : `${left} of today's cards are`} left.
                   </p>
                   <div className="exercise-actions">
-                    <button type="button" className="btn btn-primary" onClick={start}>
+                    <button type="button" className="btn btn-primary" onClick={() => start()}>
                       Continue with more cards
                     </button>
                     {canQuiz && (
@@ -568,20 +725,167 @@ export function ReviewView({ cards, threads, progress, announce, memory, sample 
                   </div>
                 </>
               ) : (
-                <div className="exercise-actions">
-                  <p className="exercise-sum">Nothing more is due today.</p>
-                  <a className="btn" href={homeHref}>
-                    Back to the course map
-                  </a>
-                </div>
+                <DoneForToday review={review} onMore={more} />
               )}
             </section>
           )}
 
-          {tab === "list" && <CardList cards={cards} threads={threads.all} known={known} today={today} announce={announce} />}
+          {tab === "list" && <CardList cards={cards} review={review} saved={saved} today={today} announce={announce} />}
         </>
       )}
     </div>
+  );
+}
+
+// ---- Around a sitting ------------------------------------------------------------------
+
+const WORDS = ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+const countWord = (n: number): string => WORDS[n] ?? String(n);
+const cap = (s: string): string => s.slice(0, 1).toUpperCase() + s.slice(1);
+
+/** What waits behind today's share, said once and without weight. */
+const Waiting = ({ n }: { n: number }) => (
+  <p className="margin-status" data-waiting={n}>
+    {n} more {n === 1 ? "is waiting; it comes up on a later day." : "are waiting; they come up on later days."}
+  </p>
+);
+
+const KnownWell = ({ n }: { n: number }) =>
+  n > 0 ? (
+    <p className="margin-status" data-known={n}>
+      {n === 1 ? "One card has" : `${cardsText(n)} have`} reached the last box: you know {n === 1 ? "it" : "them"} well.
+    </p>
+  ) : null;
+
+/** The way to the next lesson, where there is one. */
+function StudyNext({ review, primary, bare }: { review: ReviewToday; primary?: boolean; bare?: boolean }) {
+  if (!review.next) return null;
+  const link = (
+    <a className={primary ? "btn btn-primary" : "btn"} href={lessonHref(review.next.section.slug)} data-go="lesson">
+      Study next: {review.next.section.title}
+    </a>
+  );
+  return bare ? link : <div className="exercise-actions">{link}</div>;
+}
+
+/** Today's share is done. More is there for who wants it, and nobody has to. */
+function DoneForToday({ review, onMore }: { review: ReviewToday; onMore: () => void }) {
+  const n = review.waiting.length;
+  return (
+    <>
+      <p className="review-count" data-done={review.done}>
+        <strong>Done for today.</strong>
+      </p>
+      <p>{review.done > 0 ? `You reviewed ${cardsText(review.done)} today. ` : ""}Nothing more is asked of you.</p>
+      {n > 0 && !review.welcome && <Waiting n={n} />}
+      <div className="exercise-actions">
+        <a className="btn btn-primary" href={homeHref}>
+          Back to the course map
+        </a>
+        {n > 0 && (
+          <button type="button" className="btn" data-more="" onClick={onMore}>
+            A few more
+          </button>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** What a sitting has done: what moved up, and one lesson to look at again. */
+function Ended({ up, reread }: { up: readonly { card: Card; info: CardInfo }[]; reread: CardInfo | undefined }) {
+  const shown = up.slice(0, 5);
+  return (
+    <>
+      {up.length > 0 && (
+        <>
+          <p>Moved up:</p>
+          <ul className="review-moved" data-moved={up.length}>
+            {shown.map(({ card, info }) => (
+              <li key={card.id}>
+                {info.title} <span className="review-rule">(box {card.box})</span>
+              </li>
+            ))}
+            {up.length > shown.length && <li>and {countWord(up.length - shown.length)} more</li>}
+          </ul>
+        </>
+      )}
+      {reread && (
+        <div className="exercise-actions" data-reread="">
+          <span>Worth reading again:</span>
+          <a className="btn" href={reread.href}>
+            {reread.lesson}
+          </a>
+        </div>
+      )}
+    </>
+  );
+}
+
+const DoubtButton = ({ onDoubt }: { onDoubt: () => void }) => (
+  <button type="button" className="btn btn-quiet" data-doubt="" onClick={onDoubt}>
+    This question seems wrong
+  </button>
+);
+
+/** The questions of a quiz that the student says are wrong, to take to the professor. */
+function Doubted({ items }: { items: readonly QuizItem[] }) {
+  if (items.length === 0) return null;
+  const ask = () => {
+    const right = (i: QuizItem) => (i.kind === "choice" ? i.options[i.answer]! : i.model);
+    const text = `${items.length === 1 ? "A quiz question seemed" : "Some quiz questions seemed"} wrong to me. Is that so?\n${items.map((i) => `\n${i.where}: “${i.prompt}” The quiz takes this as right: “${right(i)}”`).join("\n")}`;
+    // What is in the box already stays.
+    const there = drafts.get(OFFICE_DRAFT);
+    if (!there.includes(text)) drafts.set(OFFICE_DRAFT, there.trim() ? `${there.trimEnd()}\n\n${text}` : text);
+  };
+  return (
+    <div className="review-after" data-doubted={items.length}>
+      <p>{items.length === 1 ? "You said that this question seems wrong:" : "You said that these questions seem wrong:"}</p>
+      <ul className="review-moved">
+        {items.map((i) => (
+          <li key={i.cardId}>
+            <Prose text={i.prompt} />
+          </li>
+        ))}
+      </ul>
+      <div className="exercise-actions">
+        <a className="btn" href={officeHoursHref} onClick={ask} data-ask-doubted="">
+          Ask the professor about {items.length === 1 ? "it" : "them"}
+        </a>
+      </div>
+    </div>
+  );
+}
+
+/** How many cards a day. It decides only how many are shown: no card changes with it. */
+function LimitChooser({ review, announce }: { review: ReviewToday; announce: (text: string) => void }) {
+  const words = (l: Limit) => (l === null ? "No limit" : String(l));
+  const long = exerciseKinds().some((k) => k.heavy);
+  return (
+    <section className="review-panel review-limit" aria-labelledby="limit-title">
+      <h2 id="limit-title">Cards a day</h2>
+      <div className="tabs" role="group" aria-labelledby="limit-title">
+        {limitChoices(reviewRules().dailyLimit).map((l) => (
+          <button
+            type="button"
+            key={words(l)}
+            className="btn tab"
+            data-limit={l ?? "none"}
+            aria-pressed={review.usual === l}
+            onClick={() => {
+              review.setLimit(l);
+              announce(l === null ? "No limit on the cards of a day." : `${l} cards a day.`);
+            }}
+          >
+            {words(l)}
+          </button>
+        ))}
+      </div>
+      <p className="review-rule">
+        {long && "An exercise that takes long counts as two. "}
+        {review.limit !== review.usual ? "Today is kept short, since you have been away. Choose a number to have that many." : "The oldest cards come first."}
+      </p>
+    </section>
   );
 }
 
@@ -591,8 +895,8 @@ function ReviewCardView({
   card,
   position,
   headRef,
-  threads,
-  known,
+  saved,
+  today,
   kept,
   progress,
   announce,
@@ -604,8 +908,8 @@ function ReviewCardView({
   card: Card;
   position: string;
   headRef: React.RefObject<HTMLHeadingElement | null>;
-  threads: readonly Thread[];
-  known: ThreadsState;
+  saved: Saved;
+  today: Day;
   kept: Map<string, unknown>;
   /** Goes on to the next card without a result. */
   onPass: () => void;
@@ -615,7 +919,7 @@ function ReviewCardView({
   onResult: (r: CardResult) => void;
   onGone: () => void;
 }) {
-  const info = describe(card, threads, known);
+  const info = describe(card, saved);
   return (
     <>
       <header className="review-card-head">
@@ -650,7 +954,7 @@ function ReviewCardView({
           </button>
         </div>
       ) : info.exercise ? (
-        <ReviewExercise card={card} ex={info.exercise} kept={kept} progress={progress} announce={announce} onResult={onResult} decided={!!result} />
+        <ReviewExercise card={card} ex={info.exercise} today={today} kept={kept} progress={progress} announce={announce} onResult={onResult} decided={!!result} />
       ) : info.question ? (
         <ReviewQuestion card={card} question={info.question} kept={kept} announce={announce} onResult={onResult} decided={!!result} />
       ) : info.thread ? (
@@ -670,15 +974,10 @@ const NO_ASK: ExerciseEnv["ask"] = { button: () => null, provide: () => {} };
  * three hints is right, anything else is not yet. A proof is decided by the
  * same rule as in a lesson (see `slipsAllowed`).
  */
-function ReviewExercise({ card, ex, kept, progress, announce, onResult, decided }: { card: Card; ex: Exercise; kept: Map<string, unknown>; progress: Progress; announce: (text: string) => void; onResult: (r: CardResult) => void; decided: boolean }) {
+function ReviewExercise({ card, ex, today, kept, progress, announce, onResult, decided }: { card: Card; ex: Exercise; today: Day; kept: Map<string, unknown>; progress: Progress; announce: (text: string) => void; onResult: (r: CardResult) => void; decided: boolean }) {
   const scope = reviewScope(card.source.section);
-  // For a derivation or proof family: the stage that was missed, or its last one.
-  const stage = useMemo(() => {
-    if (!isFamily(ex)) return undefined;
-    const last = ex.stages.length - 1;
-    const want = card.source.stage ?? last;
-    return want >= 0 && want <= last && ex.stages[want]!.blanks !== 0 ? want : last;
-  }, [ex, card.source.stage]);
+  // Of a family of stages there is only the one that is due (`dueExercise`), so it is the first and has none behind it.
+  const stage = isFamily(ex) ? 0 : undefined;
   // A self-explanation shows the student's answer beside the model answer once it is rated.
   const [rated, setRated] = useKept<SectionProgress["questions"]>(kept, `${card.id}/rated`, {});
   // Coming back to a card that already has its result: nothing it reports counts again.
@@ -691,7 +990,8 @@ function ReviewExercise({ card, ex, kept, progress, announce, onResult, decided 
       if (done.current) return;
       done.current = true;
       // The exercise says its own verdict next; the card's outcome is said with it, so that neither is lost.
-      outcome.current = outcomeLine(r, r === "right" ? Math.min(LAST_BOX, card.box + 1) : 1);
+      const box = r === "right" ? Math.min(LAST_BOX, card.box + 1) : 1;
+      outcome.current = outcomeLine(r, box, r === "right" ? keptDays({ ...card, box, history: [...card.history, { at: Date.now(), result: r }] }, today) : undefined);
       resultRef.current(r);
     };
     const say = (text: string) => {
@@ -855,7 +1155,7 @@ const fmtDay = (day: Day) => {
   return new Date(y!, (m ?? 1) - 1, d ?? 1).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 };
 
-function CardList({ cards, threads, known, today, announce }: { cards: Cards; threads: readonly Thread[]; known: ThreadsState; today: Day; announce: (text: string) => void }) {
+function CardList({ cards, review, saved, today, announce }: { cards: Cards; review: ReviewToday; saved: Saved; today: Day; announce: (text: string) => void }) {
   const [confirming, setConfirming] = useState<string | null>(null);
   const list = useRef<HTMLElement | null>(null);
   const rows = useMemo(
@@ -880,8 +1180,10 @@ function CardList({ cards, threads, known, today, announce }: { cards: Cards; th
       ) : (
         <ul className="card-list">
           {rows.map(({ card, due }) => {
-            const info = describe(card, threads, known);
+            const info = describe(card, saved);
             const dueToday = isDue(card, today);
+            // Due, and not in today's share: it can be asked for.
+            const waits = dueToday && review.waiting.some((c) => c.id === card.id);
             return (
               <li key={card.id} className="card-row" data-card={card.id} data-box={card.box} data-due={due}>
                 <div className="card-row-main">
@@ -894,7 +1196,7 @@ function CardList({ cards, threads, known, today, announce }: { cards: Cards; th
                     <span className="card-box">
                       Box {card.box} of {LAST_BOX}
                     </span>
-                    <span className={dueToday ? "card-due card-due-now" : "card-due"}>{dueToday ? "Due today" : `Due ${dayInWords(due, today)} (${fmtDay(due)})`}</span>
+                    <span className={dueToday && !waits ? "card-due card-due-now" : "card-due"}>{waits ? "Waiting for a later day" : dueToday ? "Due today" : `Due ${dayInWords(due, today)} (${fmtDay(due)})`}</span>
                     {due > addDays(today, 1) && card.box > 1 && <span>comes back every {intervalOf(card.box)} days</span>}
                   </p>
                 </div>
@@ -931,12 +1233,15 @@ function CardList({ cards, threads, known, today, announce }: { cards: Cards; th
                     </>
                   ) : (
                     <>
-                      {!dueToday && (
+                      {(!dueToday || waits) && (
                         <button
                           type="button"
                           className="btn btn-small"
                           onClick={() => {
-                            flushSync(() => cards.reviewNow(card));
+                            flushSync(() => {
+                              cards.reviewNow(card);
+                              review.want(card);
+                            });
                             announce("This card is now due today.");
                             focusIn(card.id, "[data-remove]");
                           }}

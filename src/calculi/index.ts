@@ -12,13 +12,15 @@ export type { Feature } from "../core/simple/features";
 
 export const calculi = (): SubjectPlugin => ({
   id: "calculi",
+  // Terms, types, runs and derivations are built, and only the checker can judge one: a quiz that Claude writes asks about none of them.
+  // To say what a term is (a value, stuck) is a choice between three words, which a question can ask for.
   kinds: [
-    defineKind({ kind: "derivation", label: "Build a derivation", Component: DerivationExercise, family: true, exam: derivationExam }),
-    defineKind({ kind: "step", label: "Step a term", Component: StepExercise, exam: stepExam }),
+    defineKind({ kind: "derivation", label: "Build a derivation", Component: DerivationExercise, family: true, quiz: false, heavy: true, minutes: 5, exam: derivationExam }),
+    defineKind({ kind: "step", label: "Step a term", Component: StepExercise, quiz: false, minutes: 3, exam: stepExam }),
     defineKind({ kind: "classify", label: "Classify", Component: ClassifyExercise, exam: classifyExam }),
-    defineKind({ kind: "type", label: "Type it", Component: TypeExercise, exam: typeExam }),
-    defineKind({ kind: "break", label: "Break the rule", Component: BreakExercise, exam: breakExam }),
-    defineKind({ kind: "short", label: "Short answer", Component: ShortExercise, exam: shortExam }),
+    defineKind({ kind: "type", label: "Type it", Component: TypeExercise, quiz: false, exam: typeExam }),
+    defineKind({ kind: "break", label: "Break the rule", Component: BreakExercise, quiz: false, minutes: 3, exam: breakExam }),
+    defineKind({ kind: "short", label: "Short answer", Component: ShortExercise, quiz: false, exam: shortExam }),
   ],
   blocks: [ruleBlock],
   ExampleExtra: ExampleDerivation,

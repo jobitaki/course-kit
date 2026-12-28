@@ -1,8 +1,9 @@
 // The review quiz: what Claude is sent about a card, and what of its reply is asked.
 import { describe, expect, it } from "vitest";
-import { findSection } from "../src/course/lookup.ts";
+import { exerciseKinds, quizzable } from "../src/course/kinds.ts";
+import { allSections, findSection } from "../src/course/lookup.ts";
 import { findExercise } from "../src/course/pool.ts";
-import { parseQuiz, quizPrompt, quizSource, type QuizSource } from "../src/app/quiz.ts";
+import { parseQuiz, placeFromHot, placeToHot, quizOutcome, quizPrompt, quizSource, type QuizSource } from "../src/app/quiz.ts";
 import { itemCardId, newCard, threadCardId, type Card } from "../src/app/review.ts";
 
 const SECTION = "bake.flour.what";
@@ -116,5 +117,50 @@ describe("what of the reply is asked", () => {
     const [item] = parseQuiz(reply([{ ...write, item: "c1", question: "q".repeat(5000), answer: "a".repeat(5000) }]), sources(), "s");
     expect(item!.prompt.length).toBeLessThan(700);
     expect(item!.kind === "write" && item!.model.length).toBeLessThan(1300);
+  });
+});
+
+describe("which kinds a quiz may ask about", () => {
+  const all = allSections().flatMap((l) => l.section.exercises);
+  it("is those whose answer is not built and checked", () => {
+    const by = new Map<string, boolean>();
+    for (const ex of all) by.set(ex.kind, quizzable(ex));
+    expect(Object.fromEntries([...by].sort())).toEqual({ break: false, classify: true, counterexample: false, derivation: false, explain: true, pick: true, proof: false, short: false, step: false, type: false, written: false });
+    // Every kind that the kit has is decided here.
+    expect([...by.keys()].sort()).toEqual(exerciseKinds().map((k) => k.kind).sort());
+  });
+  it("sends nothing about the others", () => {
+    for (const ex of all) if (!quizzable(ex) && ex.kind !== "explain") expect(quizSource(exerciseCard(ex.id), { where, exercise: ex }), ex.id).toBeNull();
+  });
+});
+
+describe("what an answer means for the card", () => {
+  it("is something only when it is right; a wrong one is met again as itself", () => {
+    expect([quizOutcome("right"), quizOutcome("wrong"), quizOutcome("skipped"), quizOutcome(undefined)]).toEqual(["up", "meet-again", null, null]);
+  });
+});
+
+describe("a quiz across a reload", () => {
+  const DAY = "2026-03-10";
+  const cards = [questionCard(), exerciseCard("x-own-words")];
+  const items = parseQuiz(reply([choice, write]), sources(), "s");
+  const quiz = { items, index: 1, given: { [items[0]!.cardId]: { picked: 1, result: "right" as const, box: 2, kept: 9 }, [items[1]!.cardId]: { text: "Half a sent", doubted: true as const, result: "skipped" as const } } };
+  const over = (data: unknown) => JSON.parse(JSON.stringify(data));
+  it("comes back with its questions, its answers and its place", () => {
+    expect(placeFromHot(over(placeToHot(null, quiz, DAY, 3)), cards, DAY)).toEqual({ session: null, quiz, rounds: 3 });
+  });
+  it("comes back beside no sitting, and a sitting without a quiz", () => {
+    const session = { cards, more: 0, index: 1, round: 0, results: { [cards[0]!.id]: "right" as const } };
+    expect(placeFromHot(over(placeToHot(session, null, DAY, 1)), cards, DAY)).toEqual({ session, quiz: null, rounds: 1 });
+    expect(placeToHot(null, null, DAY, 0)).toBeUndefined();
+  });
+  it("is over on another day, and a question whose card is gone is left out", () => {
+    const data = over(placeToHot(null, quiz, DAY, 1));
+    expect(placeFromHot(data, cards, "2026-03-11")).toBeNull();
+    expect(placeFromHot(data, [cards[1]!], DAY)!.quiz).toMatchObject({ index: 0, items: [{ cardId: cards[1]!.id }] });
+    expect(placeFromHot(data, [{ ...cards[0]!, removedAt: 5 }], DAY)!.quiz).toBeNull();
+  });
+  it("is not taken up when it is not one", () => {
+    for (const bad of [null, 5, { items: "x" }, { items: [null, { cardId: cards[0]!.id, prompt: "?", kind: "choice", options: ["a", "b", "c"], answer: 7 }] }]) expect(placeFromHot({ day: DAY, rounds: 0, quiz: bad }, cards, DAY)!.quiz).toBeNull();
   });
 });

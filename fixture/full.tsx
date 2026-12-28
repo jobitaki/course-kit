@@ -21,6 +21,19 @@ const terms: Section = {
   questions: [{ id: "q-step", prompt: "What does a true test choose?", answer: "The then part." }],
   exercises: [
     { id: "x-build", kind: "derivation", title: "Build it", lang, judgment: "eval", prompt: "Derive the step.", stages: [{ term: "if iszero 0 then 0 else succ 0", blanks: "all", hints }] },
+    {
+      id: "x-build-more",
+      kind: "derivation",
+      title: "Build it in stages",
+      lang,
+      judgment: "eval",
+      prompt: "Derive the step of the inner test.",
+      stages: [
+        { term: "if iszero 0 then 0 else succ 0", blanks: 0, hints },
+        { term: "if iszero 0 then succ 0 else 0", blanks: 1, hints },
+        { term: "if iszero (succ 0) then 0 else succ 0", blanks: "all", hints },
+      ],
+    },
     { id: "x-step", kind: "step", title: "Step it", lang, term: "if true then 0 else succ 0", mode: "free", hints },
     { id: "x-classify", kind: "classify", title: "Sort them", lang, items: [{ term: "0" }, { term: "succ true" }], hints },
     { id: "x-type", kind: "type", title: "Type it", lang: { calculus: "tyarith" }, term: "iszero 0", hints },
@@ -45,6 +58,19 @@ const proofs: Section = {
       goal: "P ∧ Q ⇒ Q ∧ P",
       solution: node("assume", { names: ["h"] }, node("apart", { given: "h", names: ["p", "q"] }, node("split", {}, node("exact", { given: "q" }), node("exact", { given: "p" })))),
       stages: [{ blanks: "all", hints }],
+    },
+    {
+      id: "x-swap-more",
+      kind: "proof",
+      title: "Swap in stages",
+      prompt: "Prove that the order does not matter. Each stage leaves out more of the proof.",
+      theory: "logic",
+      goal: "P ∧ Q ⇒ Q ∧ P",
+      solution: node("assume", { names: ["h"] }, node("apart", { given: "h", names: ["p", "q"] }, node("split", {}, node("exact", { given: "q" }), node("exact", { given: "p" })))),
+      stages: [
+        { blanks: 1, hints },
+        { blanks: "all", hints },
+      ],
     },
     { id: "x-every-number", kind: "counterexample", title: "Every number", theory: "numbers", statement: "∀n : Nat. 1 ≤ n", truth: false, breaks: { n: "0" }, hints },
     {

@@ -9,7 +9,7 @@ import type { StatusLine } from "../statusLines";
  * connecting. Nothing is shown when all is well.
  */
 export function Header({ at, due, status, bar, tools }: { at: "home" | "review" | "office-hours" | "toolkit" | ""; due: number | null; status: StatusLine[]; bar: ReactNode; tools: ReactNode }) {
-  // `due` is null until the review cards are known: the link then says nothing about how many are due.
+  // `due` is null until the review cards are known: the link then says nothing about how many there are today.
   const n = due ?? 0;
   const { title, toolkit } = useCourse();
   return (
@@ -22,7 +22,7 @@ export function Header({ at, due, status, bar, tools }: { at: "home" | "review" 
           <a href={homeHref} aria-current={at === "home" ? "page" : undefined}>
             Course map
           </a>
-          <a href={reviewHref} aria-current={at === "review" ? "page" : undefined} aria-label={n > 0 ? `Review: ${n} due today` : "Review"} data-due={due ?? "unknown"}>
+          <a href={reviewHref} aria-current={at === "review" ? "page" : undefined} aria-label={n > 0 ? `Review: ${n} for today` : "Review"} data-due={due ?? "unknown"}>
             Review
             {n > 0 && (
               <span className="due-badge" aria-hidden="true">
