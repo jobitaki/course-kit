@@ -1,0 +1,35 @@
+# Tells the courses at once that main has moved on, so that they need not wait for their daily look. Optional: it does nothing until this
+# repository has the secret COURSES_TOKEN and a list of courses (docs/updating-courses.md, "Telling the courses at once").
+name: Notify the courses
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Send course-kit-updated to each
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.COURSES_TOKEN }}
+          # OWNER/REPOSITORY, one or more. The log of this public repository shows a variable, but not a secret.
+          COURSES: ${{ secrets.COURSES || vars.COURSES }}
+        run: |
+          if [ -z "$COURSES" ] || [ -z "$GH_TOKEN" ]; then echo "Not set up: nobody to tell."; exit 0; fi
+          read -r -d '' -a courses <<< "$COURSES" || true
+          for course in "${courses[@]}"; do echo "::add-mask::$course"; done
+          failed=0
+          for i in "${!courses[@]}"; do
+            if gh api "repos/${courses[$i]}/dispatches" -f event_type=course-kit-updated; then
+              echo "Course $((i + 1)) of ${#courses[@]}: told."
+            else
+              echo "::error::Course $((i + 1)) of ${#courses[@]}: refused. Has the token lapsed, or is this course not among its repositories?"
+              failed=1
+            fi
+          done
+          exit "$failed"
