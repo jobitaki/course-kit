@@ -27,11 +27,12 @@ You need Node 22.12 or later. In an empty folder (your course's repository):
 ```sh
 npm init -y
 npm pkg set type=module scripts.dev=vite scripts.typecheck="tsc --noEmit" scripts.test="vitest run" scripts.build="tsc --noEmit && vite build"
-npm install "github:jobitaki/course-kit#v0.1.0" react react-dom
+npm install "github:jobitaki/course-kit#$(git ls-remote https://github.com/jobitaki/course-kit refs/heads/main | cut -f1)" react react-dom
 npm install --save-dev typescript vite vitest @vitejs/plugin-react vite-plugin-singlefile @types/react @types/react-dom
 ```
 
-Then seven files.
+The third line takes the newest commit of the kit and writes that commit into `package.json`, so nothing changes until you want it to
+([Updates](#updates)). Then seven files.
 
 `index.html` (the script sets the theme chosen last before anything is drawn; `bread-look` is your `storageKey` and `-look`):
 
@@ -182,7 +183,7 @@ npm test       # the contract tests
 npm run build  # typecheck, then one file: dist/index.html
 ```
 
-Add a `.gitignore` with `node_modules` and `dist`, and commit `package-lock.json`: it pins the kit's exact commit.
+Add a `.gitignore` with `node_modules` and `dist`, and commit `package-lock.json`: it pins the exact version of everything.
 
 ### Publishing
 
@@ -317,9 +318,16 @@ Three globals that nothing but a test sets: `__courseTestUnits` (more units), `_
 
 ## Updates
 
-A course depends on a tag, and its lock file pins the commit. When the kit has a new tag, a pull request in each course changes that one
-line, and the course's own tests say whether it may go in. Renovate or Dependabot can open it, or a small workflow that needs no key:
-[docs/updating-courses.md](docs/updating-courses.md) has it, ready to copy. Publishing the updated page stays a separate step, by hand.
+A course names one commit of the kit's `main`. When `main` moves on, a pull request in each course names the new commit, and says how the
+course's own checks went on it. A small workflow opens it, which looks once a day and needs no key:
+
+```sh
+mkdir -p .github/workflows
+cp node_modules/@jobitaki/course-kit/docs/follow-kit.yml .github/workflows/
+```
+
+[docs/updating-courses.md](docs/updating-courses.md) has the one setting it needs, and the rest: merging by itself, telling the courses at once,
+tags. Publishing the updated page stays a separate step, by hand.
 
 ## Limits
 
@@ -349,6 +357,9 @@ npx playwright install chromium   # once
 npm run e2e                       # both fixture courses, built and tried in a browser
 npm run check                     # all three
 ```
+
+Every push to `main` goes on to the courses. Before one: `npm run check`, and
+[one real course on your copy](docs/updating-courses.md#before-you-push-to-main).
 
 `src/app`, `src/course`, `src/professor` and `src/platform` are the centre, which knows no plug-in; `src/logic` and `src/calculi` are the
 plug-ins; `src/core` holds their engines, without React. `tests/boundary.test.ts` holds that, and that the kit imports nothing but packages

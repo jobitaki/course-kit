@@ -1,171 +1,94 @@
 # How a course follows the kit
 
-A course depends on a **tag** of this repository, never on a branch:
+A course names one **commit** of this repository's `main`:
 
 ```json
-"@jobitaki/course-kit": "github:jobitaki/course-kit#v0.1.0"
+"@jobitaki/course-kit": "github:jobitaki/course-kit#<commit, all 40 characters>"
 ```
 
-npm keeps the exact commit in the course's lock file, so nothing changes in a course until someone changes that line. A new version
-reaches a course in three steps:
+Nothing changes in a course until that commit does. So an update of the kit reaches a course like this:
 
-1. **The kit gets a tag.** Raise `version` in `package.json`, commit, `git tag v0.2.0`, push the commit and the tag.
-2. **Each course gets a pull request** that changes the line and the lock file, with the result of the course's own checks. One of the
-   ways below opens it.
+1. **Someone pushes to the kit's `main`.** There is nothing to tag or release.
+2. **Each course gets a pull request** that names the new commit, with the kit's changes and the result of the course's own checks. The
+   workflow below opens it, within a day.
 3. **Someone merges it, builds, and publishes the page.** Updating the claude.ai artifact is a separate step, done by hand (or by asking
    Claude to do it): nothing here publishes a page. Until then readers see the page as it was.
 
-While the kit is at `0.x`, a minor version may break a course. `@jobitaki/course-kit/testing/app`, `/logic`, `/calculi` and `/samples` are
-the kit's insides, open to a course's tests; a name in them may go with any minor version.
+The kit is at `0.x`: any commit may change what a course relies on, and the course's checks are there to notice.
+`@jobitaki/course-kit/testing/app`, `/logic`, `/calculi` and `/samples` are the kit's insides, open to a course's tests; a name in them may go
+without notice.
 
-## A workflow in the course
+## The workflow in the course
 
-This needs no account and no key beside the token that GitHub gives every workflow, because the kit is public. Save it in the course's
-repository as `.github/workflows/update-course-kit.yml`:
+[`follow-kit.yml`](follow-kit.yml) needs no account and no key beside the token that GitHub gives every workflow, because the kit is public.
+It comes with the package:
 
-```yaml
-name: Follow the course kit
-
-on:
-  schedule:
-    - cron: "23 5 * * 1" # Mondays, 05:23 UTC
-  workflow_dispatch: # by hand, from the Actions tab
-  repository_dispatch: # optional: told by the kit, see below
-    types: [course-kit-release]
-
-permissions:
-  contents: write
-  pull-requests: write
-
-concurrency:
-  group: update-course-kit
-
-jobs:
-  update:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false # the kit's code runs below, and has no need of the token
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 22
-
-      - name: Is there a newer version?
-        id: kit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          now=$(node -p "const p = require('./package.json'); ({ ...p.devDependencies, ...p.dependencies })['@jobitaki/course-kit'].split('#v')[1]")
-          new=$(git ls-remote --tags --refs https://github.com/jobitaki/course-kit.git 'v*' | sed 's|.*refs/tags/v||' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
-          newest=$(printf '%s\n%s\n' "$now" "$new" | sort -V | tail -n 1)
-          open=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "course-kit-v$new" --state all --json number --jq length)
-          echo "here: $now, newest: $new, pull requests for it so far: $open"
-          { echo "now=$now"; echo "new=$new"; } >> "$GITHUB_OUTPUT"
-          if [ "$newest" != "$now" ] && [ "$open" = 0 ]; then echo "update=true" >> "$GITHUB_OUTPUT"; fi
-
-      - name: Install it
-        if: steps.kit.outputs.update == 'true'
-        run: |
-          npm ci
-          npm install "github:jobitaki/course-kit#v${{ steps.kit.outputs.new }}"
-
-      # A pull request opened with the workflow's own token does not start the course's other workflows. So the checks run here, and the
-      # pull request says how they went.
-      - name: The course's checks
-        id: checks
-        if: steps.kit.outputs.update == 'true'
-        continue-on-error: true
-        run: |
-          npm run typecheck
-          npm test
-          npx vite build
-          # With browser checks of your own:
-          # npx playwright install --with-deps chromium
-          # node scripts/e2e-all.mjs
-
-      - name: Open a pull request
-        if: steps.kit.outputs.update == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          NOW: ${{ steps.kit.outputs.now }}
-          NEW: ${{ steps.kit.outputs.new }}
-          CHECKS: ${{ steps.checks.outcome }}
-          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          branch="course-kit-v$NEW"
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git switch -c "$branch"
-          git add package.json package-lock.json
-          git commit -m "Course kit $NEW"
-          gh auth setup-git
-          git push --force origin "$branch" # a branch left by a run that failed half way
-          gh pr create --head "$branch" --title "Course kit $NEW" --body "From $NOW to $NEW: https://github.com/jobitaki/course-kit/compare/v$NOW...v$NEW
-
-          The course's checks: **$CHECKS** ($RUN)
-
-          After merging, build and publish the page: nothing does that by itself."
-
-      - name: Fail when the checks did
-        if: steps.kit.outputs.update == 'true' && steps.checks.outcome != 'success'
-        run: exit 1
+```sh
+mkdir -p .github/workflows
+cp node_modules/@jobitaki/course-kit/docs/follow-kit.yml .github/workflows/
 ```
 
-One setting has to be on in the course's repository: **Settings → Actions → General → Workflow permissions → Allow GitHub Actions to create
-and approve pull requests**. Without it the last step but one fails and says so.
+1. Make the list under `CHECKS` what your course has. As it stands it ends with `node scripts/e2e.mjs`, the browser check of the README;
+   without one, delete that line. (Playwright's Chromium is installed when Playwright is among the course's `devDependencies`.)
+2. Switch on **one setting** in the course's repository: **Settings → Actions → General → Workflow permissions → Allow GitHub Actions to
+   create and approve pull requests**. Without it the last step fails and says so.
+3. Run it once by hand: Actions → Follow the course kit → Run workflow.
 
-A version gets one pull request. Closing it without merging means "not this one"; the next tag gets its own. GitHub switches scheduled
-workflows off in a public repository after 60 days without activity; running it by hand switches it on again.
+What it does, every day and whenever it is run by hand:
 
-## Dependabot or Renovate instead
+- It compares the commit in the course's lock file with the kit's `main`. If they are the same, it stops there, within a minute.
+- Otherwise it installs the new commit and runs the checks, all of them, even if one fails.
+- It opens a pull request from the branch `kit-update`, or updates the one that is open. The text has the kit's commits, the result of each
+  check, and the end of the log of any that failed. Then the title starts with `[checks fail]`, and the run is red, so that GitHub sends a
+  message.
+- A pull request closed without merging means "not this commit": the next one waits for the next commit. A branch that has commits of
+  somebody's own on it is left alone.
+- If the new commit cannot be installed at all, there is no pull request, only the red run.
 
-Both know npm dependencies that point at a tag on GitHub, and their pull requests start the course's own CI. For Dependabot, in the
-course's `.github/dependabot.yml`:
+The kit's code runs in a job that may only read. The job that may write runs none of it.
 
-```yaml
-version: 2
-updates:
-  - package-ecosystem: npm
-    directory: /
-    schedule:
-      interval: weekly
-    allow:
-      - dependency-name: "@jobitaki/course-kit"
-```
+**The course's other workflows do not start** on such a pull request: GitHub starts none for what a workflow's own token does. That is why the
+checks run first, and the pull request tells. A commit pushed to the branch by a person, or closing and reopening the pull request, starts them.
 
-Use one of the ways, not two.
+**To merge by itself** whatever passes every check, take the `#` off the line with `gh pr merge` near the end. It is off because an update can
+pass every check and still look wrong.
+
+GitHub switches scheduled workflows off in a public repository after 60 days without activity; running it by hand switches it on again.
+
+## Before you push to main
+
+Every push goes to every course within a day.
+
+1. `npm run check` here: types, unit tests, and both fixture courses in a browser. CI runs the same after the push.
+2. Try one real course on your copy, with both repositories side by side. In the course:
+
+   ```sh
+   npm install --no-save --install-links ../course-kit   # a copy of the folder as it is now; again after each change
+   npm run typecheck && npm test && npm run build        # and its browser check, if it has one
+   npm ci                                                # back to the commit it names
+   ```
+
+   Do not leave out `--install-links`, and do not use `npm link`: with a link, the kit finds the React and Vite in its own `node_modules`,
+   and two of each fail in ways that have nothing to do with your change.
+
+Changes that are not ready belong on a branch: courses follow `main` only.
 
 ## Telling the courses at once (optional)
 
-With the schedule alone a course hears of a tag within a week. To tell it at once, the kit sends each course a `repository_dispatch` when a
-tag is pushed. **This direction needs a secret**: the token of a workflow reaches only its own repository, so somebody has to make a
-fine-grained personal access token with *Contents: read and write* on the courses' repositories (and nothing else), and save it in the
-kit's repository as the secret `COURSES_TOKEN`. It lapses and has to be renewed. That is why it is not set up here; the schedule does
-without.
+With the daily look alone a course hears of a change within a day, and that needs no secret. To tell it at once,
+[`notify-courses.yml`](../.github/workflows/notify-courses.yml) sends each course a `repository_dispatch` (`course-kit-updated`) on every push to
+`main`. It does nothing until the kit's repository has two things (Settings → Secrets and variables → Actions):
 
-In the kit, `.github/workflows/tell-courses.yml`:
+- **The secret `COURSES_TOKEN`**: a fine-grained personal access token, limited to the courses' repositories (*Only select repositories*), with
+  the repository permission **Contents: Read and write** and no other (*Metadata: Read-only* comes with it). That is what GitHub asks for a
+  `repository_dispatch`; the token of the kit's own workflow reaches no other repository. It lapses and has to be renewed.
+- **`COURSES`**: the courses as `OWNER/REPOSITORY`, separated by spaces or lines. As a *variable* it can be read by anyone in the log of this
+  public repository. If a course's name is not public, make it a *secret* of the same name.
 
-```yaml
-name: Tell the courses
+*Contents: Read and write* lets whoever has the token change the courses' code. That is why it is optional.
 
-on:
-  push:
-    tags: ["v*"]
+## Tags, if you want them
 
-permissions: {}
-
-jobs:
-  tell:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        course: [OWNER/COURSE] # the repositories, by name. This file is public: so are the names in it.
-    steps:
-      - env:
-          GH_TOKEN: ${{ secrets.COURSES_TOKEN }}
-          COURSE: ${{ matrix.course }}
-        run: gh api "repos/$COURSE/dispatches" -f event_type=course-kit-release
-```
+A course can name a tag as well: `github:jobitaki/course-kit#v0.2.0`. For that raise `version` in `package.json`, commit, and push a tag. Then
+Dependabot or Renovate, which know npm dependencies on a tag at GitHub, can open the pull requests, and the course's own CI starts on them. Use
+one of the ways, not both: the workflow above goes by `main`, and would replace the tag with a commit.

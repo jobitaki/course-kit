@@ -11,9 +11,10 @@ const files: Record<string, string> = {
   ),
 };
 
+const shipped = (path: string) => path === "package.json" || pkg.files.some((f) => path === f || path.startsWith(`${f}/`));
+
 describe("the package", () => {
   const targets = Object.values(pkg.exports).flatMap((x) => (typeof x === "string" ? [x] : Object.values(x))).map((x) => x.replace(/^\.\//, ""));
-  const shipped = (path: string) => path === "package.json" || pkg.files.some((f) => path === f || path.startsWith(`${f}/`));
 
   it("has every entry point it names, and ships it", () => {
     expect(targets.length).toBeGreaterThan(10);
@@ -32,6 +33,30 @@ describe("the package", () => {
   });
 });
 
+describe("how a course gets the kit", () => {
+  const readme = files["README.md"]!;
+  const follow = files["docs/follow-kit.yml"]!;
+  it("starts from a commit of main, not from a tag or a moving branch", () => {
+    const installs = readme.split("\n").filter((l) => /npm install .*github:jobitaki\/course-kit/.test(l));
+    expect(installs).toHaveLength(1);
+    expect(installs[0]).toContain("#$(git ls-remote https://github.com/jobitaki/course-kit refs/heads/main | cut -f1)");
+  });
+  it("ships the workflow that the README has a course copy", () => {
+    expect(shipped("docs/follow-kit.yml")).toBe(true);
+    for (const page of ["README.md", "docs/updating-courses.md"]) expect(files[page], page).toContain("cp node_modules/@jobitaki/course-kit/docs/follow-kit.yml .github/workflows/");
+    // The browser check at its end is the one of the README.
+    expect(follow).toContain("node scripts/e2e.mjs\n");
+    expect(readme).toContain("`scripts/e2e.mjs`:");
+  });
+  it("is told by the event that the course's workflow listens for", () => {
+    expect(follow).toContain("types: [course-kit-updated]");
+    expect(files[".github/workflows/notify-courses.yml"]).toContain("event_type=course-kit-updated");
+  });
+  it("is checked whole on every push, since every push goes on to the courses", () => {
+    expect(files[".github/workflows/ci.yml"]).toContain("run: npm run check\n");
+  });
+});
+
 describe("what is public", () => {
   // Put together from pieces where a pattern would find itself.
   const PRIVATE: Record<string, RegExp> = {
@@ -46,6 +71,6 @@ describe("what is public", () => {
     expect(found).toEqual([]);
   });
   it("is looked at whole", () => {
-    for (const f of ["README.md", "LICENSE", "package-lock.json", ".github/workflows/ci.yml", "docs/updating-courses.md", "tests/package.test.ts"]) expect(Object.keys(files)).toContain(f);
+    for (const f of ["README.md", "LICENSE", "package-lock.json", ".github/workflows/ci.yml", ".github/workflows/notify-courses.yml", "docs/updating-courses.md", "docs/follow-kit.yml", "tests/package.test.ts"]) expect(Object.keys(files)).toContain(f);
   });
 });

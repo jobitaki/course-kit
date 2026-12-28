@@ -1,0 +1,180 @@
+# Looks once a day whether the course kit has moved on. If it has, takes the new commit, runs this course's checks on it, and opens a pull
+# request that says how they went (one, on the branch kit-update; a newer commit updates it). Nothing is merged or published by itself.
+# Needs one setting: Settings > Actions > General > Allow GitHub Actions to create and approve pull requests.
+name: Follow the course kit
+
+on:
+  schedule:
+    - cron: "23 5 * * *" # every day, 05:23 UTC
+  workflow_dispatch: # by hand, from the Actions tab
+  repository_dispatch: # told by the kit, if it is set up to
+    types: [course-kit-updated]
+
+permissions: {}
+
+concurrency:
+  group: follow-kit
+
+env:
+  KIT: jobitaki/course-kit
+  PACKAGE: "@jobitaki/course-kit"
+  BRANCH: kit-update
+
+jobs:
+  # Runs the kit's code and that of every package, so it may only read.
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      update: ${{ steps.kit.outputs.update }}
+      title: ${{ steps.kit.outputs.title }}
+      result: ${{ steps.checks.outputs.result }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Has the kit moved on?
+        id: kit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          now=$(node -p 'require("./package-lock.json").packages["node_modules/" + process.env.PACKAGE].resolved.split("#")[1]')
+          new=$(git ls-remote "https://github.com/$KIT" refs/heads/main | cut -f1)
+          [[ "$now" =~ ^[0-9a-f]{40}$ && "$new" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::no commit to compare: here '$now', the kit '$new'"; exit 1; }
+          echo "here: $now, the kit: $new"
+          if [ "$now" = "$new" ]; then echo "Up to date."; exit 0; fi
+
+          # One pull request for a commit of the kit: closed without merging, it means "not this one".
+          title="Course kit ${now:0:7} → ${new:0:7}"
+          seen=$(gh api "repos/$GITHUB_REPOSITORY/pulls?head=${GITHUB_REPOSITORY_OWNER}:$BRANCH&state=all&per_page=100")
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] && jq -e --arg t "$title" 'any(.[]; .title | endswith($t))' <<< "$seen" > /dev/null; then
+            echo "There has been a pull request for this one."; exit 0
+          fi
+          # Somebody's own commits on the open pull request are not overwritten.
+          open=$(jq -r 'map(select(.state == "open"))[0].number // empty' <<< "$seen")
+          if [ -n "$open" ]; then
+            own=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$open/commits?per_page=100" --jq 'map(select(.commit.author.name != "github-actions[bot]")) | length')
+            if [ "$own" != 0 ]; then echo "::warning::Pull request #$open has commits of your own. Merge or close it, and the next run takes the kit's newest commit."; exit 0; fi
+          fi
+
+          mkdir -p "$RUNNER_TEMP/update"
+          {
+            echo "The kit from \`${now:0:7}\` to \`${new:0:7}\`: https://github.com/$KIT/compare/$now...$new"
+            echo
+            gh api "repos/$KIT/compare/$now...$new" --jq '.commits[-100:][] | "- `" + .sha[:7] + " " + (.commit.message | split("\n")[0] | gsub("`"; "\u0027")) + "`"' ||
+              echo "(GitHub could not list the commits.)"
+          } > "$RUNNER_TEMP/update/body.md"
+          { echo "update=true"; echo "new=$new"; echo "title=$title"; } >> "$GITHUB_OUTPUT"
+
+      - name: Take it
+        if: steps.kit.outputs.update == 'true'
+        shell: bash
+        env:
+          NEW: ${{ steps.kit.outputs.new }}
+        run: |
+          npm ci
+          npm install "$PACKAGE@github:$KIT#$NEW"
+          cp package.json package-lock.json "$RUNNER_TEMP/update/"
+          if [ -d node_modules/playwright ]; then npx playwright install --with-deps chromium; fi
+
+      # A pull request opened with a workflow's own token starts no other workflow. So the checks run here, and the pull request tells.
+      - name: The course's checks
+        id: checks
+        if: steps.kit.outputs.update == 'true'
+        shell: bash
+        env:
+          CHECKS: |
+            npm run typecheck
+            npm test
+            npx vite build
+            node scripts/e2e.mjs
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          result=pass
+          log="$RUNNER_TEMP/check.log"
+          { echo; echo "This course's checks ([the run]($RUN), with the built page to download):"; echo; } > "$RUNNER_TEMP/list.md"
+          : > "$RUNNER_TEMP/tails.md"
+          while read -r check; do
+            [ -n "$check" ] || continue
+            echo "::group::$check"
+            if NO_COLOR=1 bash -c "$check" < /dev/null 2>&1 | tee "$log"; then
+              echo "- \`$check\`: passed" >> "$RUNNER_TEMP/list.md"
+            else
+              result=fail
+              echo "- \`$check\`: **failed**" >> "$RUNNER_TEMP/list.md"
+              { echo; echo "The end of \`$check\`:"; echo; echo "~~~~~text"; tail -n 40 "$log" | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-200; echo "~~~~~"; } >> "$RUNNER_TEMP/tails.md"
+            fi
+            echo "::endgroup::"
+          done <<< "$CHECKS"
+          {
+            cat "$RUNNER_TEMP/list.md" "$RUNNER_TEMP/tails.md"
+            echo
+            echo "After merging, build the page and publish it: nothing does that by itself."
+          } >> "$RUNNER_TEMP/update/body.md"
+          cat "$RUNNER_TEMP/list.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        if: steps.kit.outputs.update == 'true'
+        with:
+          name: update
+          path: ${{ runner.temp }}/update
+      - uses: actions/upload-artifact@v7
+        if: steps.kit.outputs.update == 'true'
+        with:
+          name: page
+          path: dist/index.html
+          if-no-files-found: ignore
+
+  # May write, so it runs nothing of the kit: it only commits the two files that were checked.
+  propose:
+    needs: check
+    if: needs.check.outputs.update == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: update
+          path: ${{ runner.temp }}/update
+      - name: Open the pull request, or update it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: ${{ needs.check.outputs.title }}
+          RESULT: ${{ needs.check.outputs.result }}
+        run: |
+          cp "$RUNNER_TEMP/update/package.json" "$RUNNER_TEMP/update/package-lock.json" .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$BRANCH"
+          git commit -m "$TITLE" -- package.json package-lock.json
+          git push --force origin "$BRANCH"
+
+          title="$TITLE"
+          if [ "$RESULT" != pass ]; then title="[checks fail] $TITLE"; fi
+          pulls="repos/$GITHUB_REPOSITORY/pulls"
+          open=$(gh api "$pulls?head=${GITHUB_REPOSITORY_OWNER}:$BRANCH&state=open" --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
+            gh api -X PATCH "$pulls/$open" -f title="$title" -F body="@$RUNNER_TEMP/update/body.md" --jq .html_url
+          else
+            gh api "$pulls" -f title="$title" -f head="$BRANCH" -f base="$GITHUB_REF_NAME" -F body="@$RUNNER_TEMP/update/body.md" --jq .html_url
+          fi
+          # To merge by itself what passes every check, take the "#" off the next line:
+          # if [ "$RESULT" = pass ]; then gh pr merge "$BRANCH" --squash --delete-branch; fi
+
+      - name: Fail when the checks did, so that GitHub sends a message
+        if: needs.check.outputs.result != 'pass'
+        run: exit 1
